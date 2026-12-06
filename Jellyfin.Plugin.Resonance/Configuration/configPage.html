@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Resonance</title>
+</head>
+<body>
+<div id="ResonanceConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-select,emby-checkbox,emby-textarea">
+    <div data-role="content">
+        <div class="content-primary">
+            <div class="verticalSection">
+                <div class="sectionTitleContainer flex align-items-center">
+                    <h2 class="sectionTitle">Resonance</h2>
+                    <a is="emby-linkbutton" class="raised button-alt headerHelpButton" id="res-open" target="_blank" style="margin-left:1em">Open player</a>
+                </div>
+                <p>Spotify-style music experience for Jellyfin: discovery and streaming via YouTube Music, radio, mixes, collaborative playlists, downloads and playlist import.
+                   The player lives at <a id="res-app-link" target="_blank"></a> — every user on this server can open it with their Jellyfin account.</p>
+            </div>
+
+            <div class="verticalSection" style="background:rgba(127,127,127,.08);padding:1em;border-radius:6px">
+                <h3 style="margin-top:0">Status</h3>
+                <div id="res-status">Loading…</div>
+                <div style="margin-top:1em;display:flex;gap:.5em;flex-wrap:wrap">
+                    <button is="emby-button" type="button" class="raised" id="res-update"><span>Install / update yt-dlp</span></button>
+                    <button is="emby-button" type="button" class="raised" id="res-test"><span>Test search &amp; streaming</span></button>
+                </div>
+                <pre id="res-test-out" style="white-space:pre-wrap;font-size:.85em;margin:1em 0 0"></pre>
+            </div>
+
+            <form id="ResonanceConfigForm">
+                <h3>Streaming (YouTube Music)</h3>
+                <div class="checkboxContainer checkboxContainer-withDescription">
+                    <label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" data-key="AutoInstallYtDlp"><span>Install yt-dlp automatically</span></label>
+                    <div class="fieldDescription checkboxFieldDescription">Downloads the standalone yt-dlp build into the plugin's data folder if none is found.</div>
+                </div>
+                <div class="checkboxContainer checkboxContainer-withDescription">
+                    <label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" data-key="AutoUpdateYtDlp"><span>Keep yt-dlp up to date</span></label>
+                    <div class="fieldDescription checkboxFieldDescription">Runs daily as the "Update yt-dlp" scheduled task. YouTube changes often; outdated versions stop working.</div>
+                </div>
+                <div class="inputContainer">
+                    <input is="emby-input" type="text" data-key="YtDlpPath" label="yt-dlp path (optional)">
+                    <div class="fieldDescription">Leave empty to use the managed copy or one found on PATH.</div>
+                </div>
+                <div class="inputContainer">
+                    <input is="emby-input" type="text" data-key="YtDlpJsRuntime" label="JavaScript runtime for yt-dlp (optional)">
+                    <div class="fieldDescription">yt-dlp needs a JS runtime (Deno, Node or Bun) to unlock YouTube streams. Leave empty to auto-detect / install Deno, or enter e.g. <code>node:/usr/bin/node</code>.</div>
+                </div>
+                <div class="inputContainer">
+                    <input is="emby-input" type="text" data-key="YtDlpCookiesPath" label="Cookies file (optional)">
+                    <div class="fieldDescription">Netscape-format cookies.txt for a YouTube account — helps if YouTube asks to "confirm you're not a bot" or for age-restricted songs.</div>
+                </div>
+                <div class="inputContainer">
+                    <input is="emby-input" type="text" data-key="YtDlpExtraArgs" label="Extra yt-dlp arguments (optional)">
+                </div>
+                <div class="inputContainer">
+                    <input is="emby-input" type="text" data-key="StreamFormat" label="Stream format selector">
+                    <div class="fieldDescription">yt-dlp format string. The default prefers AAC/M4A, which every Jellyfin client can play directly.</div>
+                </div>
+                <div class="inputContainer">
+                    <input is="emby-input" type="number" min="10" max="360" data-key="StreamUrlCacheMinutes" label="Cache resolved stream URLs (minutes)">
+                </div>
+                <div class="inputContainer">
+                    <input is="emby-input" type="text" data-key="PublicBaseUrl" label="Server URL for streams (optional)">
+                    <div class="fieldDescription">Base URL Jellyfin clients use to reach this server, e.g. <code>https://music.example.lan</code> (include any base path). Only needed if streaming tracks fail in other Jellyfin apps; normally detected automatically.</div>
+                </div>
+                <div style="display:flex;gap:1em">
+                    <div class="inputContainer" style="flex:1"><input is="emby-input" type="text" data-key="Language" label="Language (e.g. en, de, fr)"></div>
+                    <div class="inputContainer" style="flex:1"><input is="emby-input" type="text" data-key="Region" label="Region (e.g. US, GB, DE)"></div>
+                </div>
+
+                <h3>Downloads</h3>
+                <div class="inputContainer">
+                    <input is="emby-input" type="text" data-key="DownloadPath" label="Download folder">
+                    <div class="fieldDescription">A folder that is part of one of your Jellyfin <b>music</b> libraries (e.g. <code>/media/music/Resonance</code>). Leave empty to disable downloads.</div>
+                </div>
+                <div class="selectContainer">
+                    <select is="emby-select" data-key="DownloadFormat" label="Audio format">
+                        <option value="Original">Original (no re-encoding, usually Opus/WebM or AAC/M4A)</option>
+                        <option value="M4a">M4A / AAC (best compatibility)</option>
+                        <option value="Opus">Opus (Ogg)</option>
+                        <option value="Mp3">MP3</option>
+                        <option value="Flac">FLAC (lossless container — not better quality)</option>
+                    </select>
+                </div>
+                <div class="inputContainer">
+                    <input is="emby-input" type="number" min="96" max="320" data-key="Mp3Bitrate" label="MP3 bitrate (kbps)">
+                </div>
+                <div class="inputContainer">
+                    <input is="emby-input" type="text" data-key="FileNameTemplate" label="File name template">
+                    <div class="fieldDescription">Tokens: {albumartist} {artist} {album} {track} {title} {year} {videoid}. Use / for folders.</div>
+                </div>
+                <div class="inputContainer">
+                    <input is="emby-input" type="number" min="1" max="8" data-key="MaxConcurrentDownloads" label="Parallel downloads">
+                </div>
+                <div class="checkboxContainer checkboxContainer-withDescription">
+                    <label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" data-key="AllowUserDownloads"><span>Allow all users to download</span></label>
+                    <div class="fieldDescription checkboxFieldDescription">When off, only administrators can download music to the library.</div>
+                </div>
+                <div class="checkboxContainer checkboxContainer-withDescription">
+                    <label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" data-key="ReplaceStreamsWithDownloads"><span>Replace streaming copies after download</span></label>
+                    <div class="fieldDescription checkboxFieldDescription">Swaps the streaming track for the downloaded file in every playlist and carries over likes and play counts.</div>
+                </div>
+                <div class="checkboxContainer">
+                    <label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" data-key="DownloadLyrics"><span>Save lyrics next to downloads (.lrc)</span></label>
+                </div>
+
+                <h3>Recommendations &amp; radio</h3>
+                <div class="selectContainer">
+                    <select is="emby-select" data-key="RadioMode" label="Radio and mixes use">
+                        <option value="Hybrid">Your library + YouTube Music (recommended)</option>
+                        <option value="LocalOnly">Only your library</option>
+                        <option value="StreamingFirst">Mostly YouTube Music discoveries</option>
+                    </select>
+                </div>
+                <div style="display:flex;gap:1em">
+                    <div class="inputContainer" style="flex:1"><input is="emby-input" type="number" min="0" max="12" data-key="DailyMixCount" label="Daily mixes"></div>
+                    <div class="inputContainer" style="flex:1"><input is="emby-input" type="number" min="10" max="200" data-key="MixLength" label="Songs per mix"></div>
+                </div>
+                <div class="checkboxContainer">
+                    <label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" data-key="ShowYouTubeMusicHome"><span>Show YouTube Music's public home feed on the home page</span></label>
+                </div>
+
+                <h3>Import</h3>
+                <div class="inputContainer">
+                    <input is="emby-input" type="text" data-key="SpotifyClientId" label="Spotify client id (optional)">
+                </div>
+                <div class="inputContainer">
+                    <input is="emby-input" type="password" data-key="SpotifyClientSecret" label="Spotify client secret (optional)">
+                    <div class="fieldDescription">From a free app at developer.spotify.com. Without it, Spotify links are read from the public web page, which only exposes the first 100 songs of a playlist. File exports always work.</div>
+                </div>
+                <div class="inputContainer">
+                    <input is="emby-input" type="number" min="30" max="95" data-key="ImportMatchThreshold" label="Minimum match score (%)">
+                </div>
+                <div class="checkboxContainer">
+                    <label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" data-key="ImportPreferLocal"><span>Prefer songs already in your library</span></label>
+                </div>
+
+                <div>
+                    <button is="emby-button" type="submit" class="raised button-submit block emby-button"><span>Save</span></button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script type="text/javascript">
+        (function () {
+            var pluginId = '65373438-9a04-41f9-9ee3-7289005afc01';
+            var page = document.querySelector('#ResonanceConfigPage');
+            var form = page.querySelector('#ResonanceConfigForm');
+
+            function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+            function loadStatus() {
+                var box = page.querySelector('#res-status');
+                ApiClient.getJSON(ApiClient.getUrl('Resonance/Admin/Status')).then(function (s) {
+                    var t = s.tools || {};
+                    var rows = [
+                        ['yt-dlp', t.ytDlpError ? '<span style="color:#e57373">' + esc(t.ytDlpError) + '</span>' : esc((t.ytDlpVersion || '?') + ' — ' + (t.ytDlpPath || ''))],
+                        ['JavaScript runtime', esc(t.jsRuntime)],
+                        ['ffmpeg', esc(t.ffmpeg || 'not found')],
+                        ['Stream base URL', esc(s.baseUrl)],
+                        ['Download folder', s.downloadPath === 'missing' ? '<span style="color:#e57373">folder does not exist</span>' : s.downloadPath ? 'ok' : 'not configured (downloads disabled)'],
+                        ['Active downloads', esc(s.activeDownloads)],
+                        ['Cached streams', esc(t.cachedStreams)],
+                    ];
+                    box.innerHTML = '<table style="border-collapse:collapse">' + rows.map(function (r) { return '<tr><td style="padding:2px 1.5em 2px 0;opacity:.7">' + r[0] + '</td><td>' + r[1] + '</td></tr>'; }).join('') + '</table>';
+                }, function () { box.textContent = 'Could not load status.'; });
+            }
+
+            page.addEventListener('pageshow', function () {
+                var appUrl = ApiClient.getUrl('Resonance/App/');
+                page.querySelector('#res-app-link').href = appUrl;
+                page.querySelector('#res-app-link').textContent = appUrl;
+                page.querySelector('#res-open').href = appUrl;
+                Dashboard.showLoadingMsg();
+                ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                    form.querySelectorAll('[data-key]').forEach(function (el) {
+                        var v = config[el.getAttribute('data-key')];
+                        if (el.type === 'checkbox') el.checked = !!v;
+                        else el.value = v == null ? '' : v;
+                    });
+                    Dashboard.hideLoadingMsg();
+                });
+                loadStatus();
+            });
+
+            page.querySelector('#res-update').addEventListener('click', function () {
+                var btn = this;
+                btn.disabled = true;
+                page.querySelector('#res-status').textContent = 'Updating yt-dlp…';
+                ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl('Resonance/Admin/YtDlp/Update'), dataType: 'json' }).then(function () {
+                    btn.disabled = false; loadStatus();
+                }, function () {
+                    btn.disabled = false; loadStatus();
+                    Dashboard.alert('Updating yt-dlp failed. Check the server log.');
+                });
+            });
+
+            page.querySelector('#res-test').addEventListener('click', function () {
+                var out = page.querySelector('#res-test-out');
+                out.textContent = 'Testing… (the first run can take a while while yt-dlp and its JS runtime are installed)';
+                ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl('Resonance/Admin/Test'), dataType: 'json' }).then(function (r) {
+                    out.textContent = 'Search: ' + r.search + ' (' + r.searchMs + ' ms)\n' + (r.stream ? 'Stream: ' + r.stream + ' (' + r.streamMs + ' ms)' : '');
+                    loadStatus();
+                }, function () { out.textContent = 'Test failed — see the server log.'; });
+            });
+
+            form.addEventListener('submit', function (e) {
+                e.preventDefault();
+                Dashboard.showLoadingMsg();
+                ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                    form.querySelectorAll('[data-key]').forEach(function (el) {
+                        var key = el.getAttribute('data-key');
+                        if (el.type === 'checkbox') config[key] = el.checked;
+                        else if (el.type === 'number') config[key] = parseInt(el.value, 10) || 0;
+                        else config[key] = el.value.trim();
+                    });
+                    ApiClient.updatePluginConfiguration(pluginId, config).then(function (result) {
+                        Dashboard.processPluginConfigurationUpdateResult(result);
+                        loadStatus();
+                    });
+                });
+                return false;
+            });
+        })();
+    </script>
+</div>
+</body>
+</html>

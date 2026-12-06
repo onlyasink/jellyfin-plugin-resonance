@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Resonance</title>
+</head>
+<body>
+<div id="ResonanceLauncherPage" data-role="page" class="page type-interior pluginConfigurationPage">
+    <div data-role="content">
+        <div class="content-primary" style="text-align:center;padding-top:3em">
+            <h2>Resonance</h2>
+            <p>Opening the Resonance music player…</p>
+            <a is="emby-linkbutton" class="raised button-submit emby-button" id="res-launch" style="display:inline-block;padding:.8em 2em">Open Resonance</a>
+            <p style="opacity:.7;margin-top:2em">Tip: bookmark this address or add it to your home screen — it works for every user on this server.</p>
+        </div>
+    </div>
+    <script type="text/javascript">
+        (function () {
+            var page = document.querySelector('#ResonanceLauncherPage');
+            page.addEventListener('pageshow', function () {
+                var url = ApiClient.getUrl('Resonance/App/');
+                var a = page.querySelector('#res-launch');
+                a.href = url;
+                window.location.href = url;
+            });
+        })();
+    </script>
+</div>
+</body>
+</html>

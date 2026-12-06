@@ -1,0 +1,126 @@
+# Resonance for Jellyfin
+
+Resonance turns a Jellyfin server into a Spotify-style music service for everyone on it:
+
+- **Discover and stream.** Search, artist pages, albums, charts, moods and new releases come from YouTube Music. Songs stream on demand, with no download needed.
+- **Your Library without downloading.** Save streaming songs and albums, follow artists and like songs. Saved songs become real Jellyfin items: they show up in favourites and playlists, and they play in every Jellyfin app, not only the Resonance player.
+- **Recommendations and radio.**
+  - "Made for you" mixes: Daily Mixes, Discover Weekly, Release Radar, On Repeat, Repeat Rewind.
+  - "Because you listened to…" and home recommendations.
+  - Endless radio seeded from a song, artist, album, playlist, genre or your likes.
+  - Autoplay when the queue ends.
+- **Playlists, mixing and sharing.**
+  - Create, reorder by drag and drop, edit, duplicate and export (M3U, CSV, TXT, JSON).
+  - Make a playlist public on the server, or share it with specific users as listen-only or collaborative.
+  - The **Mix studio** combines playlists (smart shuffle, interleave, random or append), with an optional share of new discoveries.
+  - **Blend** builds a shared playlist from several users' tastes.
+- **Download to the music library.** Downloads are tagged, get cover art and `.lrc` lyrics, and are filed with a configurable naming template. Jellyfin then scans them, and they replace the streaming copies in every playlist, keeping likes and play counts.
+- **Import** from:
+  - Spotify links (playlists, albums, artists' top tracks)
+  - Spotify account-data exports (`Playlist1.json`, `YourLibrary.json`)
+  - Exportify, TuneMyMusic and Soundiiz CSV files
+  - Apple Music links and Apple Music / iTunes `Library.xml`
+  - Apple Music text exports
+  - YouTube Music playlists
+  - M3U and M3U8 files
+  - Plain text, one song per line in almost any format
+
+  Every song is matched against your own library first and streams otherwise. You can review the matches and fix them before the playlist is created.
+- **Lyrics.** Time-synced lyrics come from local `.lrc` files, LRCLIB or YouTube Music.
+
+## Privacy
+
+Everything stays on your server. Your listening history, likes, playlists and imports are stored in the plugin's data folder and never leave it. Sharing and Blends only involve users of your own Jellyfin server, and there is no telemetry.
+
+To work, the plugin does make some outgoing requests:
+
+| Host | Why |
+|---|---|
+| `music.youtube.com`, `*.googlevideo.com` | Search, browse and stream music, with no account and no user data |
+| `lrclib.net` | Lyrics lookups (artist and title only) |
+| `github.com` | Downloading and updating yt-dlp (and Deno, if no JavaScript runtime is installed) |
+| `open.spotify.com`, `api.spotify.com`, `music.apple.com` | Only when you import a playlist link from those services |
+
+## Requirements
+
+- Jellyfin 12.x (the plugin targets `Jellyfin.Controller` 12.4 and .NET 10)
+- ffmpeg: Jellyfin's own ffmpeg is used automatically
+- yt-dlp: installed and updated automatically. You can also point the settings at your own copy.
+- A JavaScript runtime for yt-dlp (Deno, Node or Bun), which YouTube needs for its stream signatures. If none is found, Deno is downloaded automatically into the plugin folder.
+
+## Install
+
+### From this repository (recommended)
+
+Jellyfin installs plugins from a *plugin repository*, which is a `manifest.json` URL rather than the GitHub page itself. This repository publishes its own:
+
+1. In Jellyfin, open **Dashboard → Plugins → Repositories** (on older versions, the **Repositories** tab in **Plugins**) and add:
+   - Name: `Resonance`
+   - URL: `https://raw.githubusercontent.com/<owner>/<repo>/main/manifest.json`
+2. Open **Catalog**, find **Resonance** under *Music*, and install it.
+3. Restart Jellyfin.
+
+New releases then appear as updates in Jellyfin. Jellyfin downloads the manifest and the release zip without signing in to GitHub, so the repository has to be public. Nothing on your server is shared: only the plugin's code is published.
+
+### Publishing a release
+
+Releases are built by GitHub Actions (`.github/workflows/release.yml`). Either:
+
+- publish a GitHub release with a tag like `v1.0.1`; its notes become the changelog, or
+- run **Actions → Release → Run workflow** and type a version and changelog.
+
+The workflow runs the tests, builds the DLL, zips it with a `meta.json`, attaches the zip to the release, and adds the version (with its MD5 checksum) to `manifest.json` on `main`. If `main` is branch-protected, allow GitHub Actions to push to it.
+
+### By hand
+
+```bash
+dotnet build Jellyfin.Plugin.Resonance/Jellyfin.Plugin.Resonance.csproj -c Release
+```
+
+Copy `Jellyfin.Plugin.Resonance/bin/Release/net10.0/Jellyfin.Plugin.Resonance.dll` into a new folder `plugins/Resonance_1.0.0.0/` inside your Jellyfin data directory, then restart Jellyfin. The data directory is, for example, `/config` in Docker or `/var/lib/jellyfin` on Debian.
+
+## Setup
+
+1. **Dashboard → Plugins → Resonance.** Click **Test search & streaming**. The first run installs yt-dlp (and Deno if needed), so give it a minute. Search and stream should both report `ok`.
+2. **Downloads (optional).** Set a *Download folder* that is inside one of your Jellyfin **music** libraries, for example `/media/music/Resonance`. Without one, downloads are disabled and everything still streams.
+3. **Spotify (optional).** Add a Spotify client id and secret from a free app at developer.spotify.com. Without them, Spotify links only expose the first 100 songs of a playlist. File exports always work.
+4. **Open the player** at `https://<your-server>/Resonance/App/`. Users who are already signed in to Jellyfin in the same browser are signed in automatically. You can install it to a phone's home screen as an app.
+
+   To put a link in Jellyfin's own side menu, add this to the web client's `config.json`:
+   ```json
+   "menuLinks": [{ "name": "Resonance", "icon": "graphic_eq", "url": "/Resonance/App/" }]
+   ```
+5. **Other Jellyfin apps.** Saved streaming songs appear under **Channels → Resonance** (Saved songs, Saved albums, All streaming songs). Playlists that mix local and streaming songs play in any client. If streaming songs fail in other apps but work in the Resonance player, set *Server URL for streams* to the address those apps use.
+
+## How it works
+
+| Piece | What it does |
+|---|---|
+| `YouTubeMusic/` | A small InnerTube client (the web API YouTube Music itself uses) with a tolerant parser. It is tested against real responses from the ytmusicapi test suite. |
+| `Streaming/` | Resolves an audio URL with yt-dlp only when a song is played, caches it, and proxies it through `/Resonance/Stream/{id}`. That endpoint supports HTTP range requests, and its URLs are HMAC-signed and expire. |
+| `Library/ResonanceChannel` | A Jellyfin channel that turns saved streaming songs into real library items, so favourites, playlists, play counts and every Jellyfin client work with them. |
+| `Discovery/` | Recommendations, radio and lyrics. They combine your Jellyfin play history and favourites with YouTube Music's related-music graph. The radio and mix source can be set to *library only*, *hybrid* or *streaming first*. |
+| `Playlists/` | Jellyfin playlists with sharing, mixing, Blends and export. |
+| `Import/` | Source readers, plus a matcher that scores title, artist, duration, album and version tags ("live", "remix", "karaoke"…). |
+| `Downloads/` | Queue, yt-dlp download, ffmpeg tagging and transcoding, library scan, and swapping streaming copies for downloads in playlists. |
+| `Web/` | The Resonance player: a single-page app with no external dependencies. |
+
+The HTTP API lives under `/Resonance/*`. All of it needs a Jellyfin token except the signed stream URLs and the player's static files.
+
+## Development
+
+```bash
+dotnet test
+```
+
+The tests cover:
+- text matching and match scoring
+- every import format
+- the playlist mixing algorithms
+- the YouTube Music parser, against real API responses (`Jellyfin.Plugin.Resonance.Tests/Fixtures`, from [ytmusicapi](https://github.com/sigma67/ytmusicapi), MIT)
+
+## Limitations
+
+- YouTube Music has no public API. Its responses change from time to time, and yt-dlp needs regular updates; the *Update yt-dlp* scheduled task runs daily. If YouTube starts asking to "confirm you're not a bot", give the plugin a cookies file in the settings.
+- Streaming quality is whatever YouTube offers, typically AAC at about 128 kbps or Opus at about 160 kbps.
+- Use the plugin in line with the laws and terms that apply to you.

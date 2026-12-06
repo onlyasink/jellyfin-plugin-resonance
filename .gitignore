@@ -1,0 +1,11 @@
+bin/
+obj/
+.vs/
+.idea/
+*.user
+artifacts/
+TestResults/
+/package/
+/resonance_*.zip
+/meta.json
+/changelog.txt

@@ -1,0 +1,16 @@
+name: "Resonance"
+guid: "65373438-9a04-41f9-9ee3-7289005afc01"
+version: "1.0.0.0"
+targetAbi: "12.4.0.0"
+framework: "net10.0"
+overview: "Spotify-style music for Jellyfin"
+description: >
+  Discover and stream music via YouTube Music, save it to your library without downloading,
+  radio stations and personalised mixes, collaborative/shared playlists, playlist mixing and blends,
+  downloads into the music library, and playlist import from Spotify, Apple Music, YouTube Music and text files.
+category: "Music"
+owner: "resonance"
+artifacts:
+  - "Jellyfin.Plugin.Resonance.dll"
+changelog: >
+  Initial release.

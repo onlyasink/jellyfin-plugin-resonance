@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#121212">
+  <title>Resonance</title>
+  <link rel="icon" href="icon.png">
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <div id="login" class="login hidden">
+    <form id="login-form" class="login-card">
+      <img src="icon.png" alt="" class="login-logo">
+      <h1>Resonance</h1>
+      <p class="muted">Sign in with your Jellyfin account</p>
+      <input id="login-user" autocomplete="username" placeholder="Username" required>
+      <input id="login-pass" type="password" autocomplete="current-password" placeholder="Password">
+      <button class="btn primary" type="submit">Sign in</button>
+      <p id="login-error" class="error"></p>
+    </form>
+  </div>
+
+  <div id="app" class="app hidden">
+    <nav class="sidebar">
+      <div class="panel nav-panel">
+        <a class="brand" href="#/home"><img src="icon.png" alt=""><span>Resonance</span></a>
+        <a href="#/home" data-nav="home"><i class="ic">home</i><span>Home</span></a>
+        <a href="#/search" data-nav="search"><i class="ic">search</i><span>Search</span></a>
+        <a href="#/explore" data-nav="explore"><i class="ic">explore</i><span>Explore</span></a>
+      </div>
+      <div class="panel lib-panel">
+        <div class="lib-head">
+          <a href="#/library" data-nav="library"><i class="ic">library</i><span>Your Library</span></a>
+          <button class="icon-btn" id="new-playlist" title="Create playlist"><i class="ic">plus</i></button>
+        </div>
+        <div class="lib-links">
+          <a href="#/studio" data-nav="studio"><i class="ic">mix</i><span>Mix studio</span></a>
+          <a href="#/blend" data-nav="blend"><i class="ic">blend</i><span>Blend</span></a>
+          <a href="#/import" data-nav="import"><i class="ic">import</i><span>Import playlists</span></a>
+          <a href="#/downloads" data-nav="downloads" id="nav-downloads"><i class="ic">download</i><span>Downloads</span></a>
+          <a href="#/history" data-nav="history"><i class="ic">history</i><span>History</span></a>
+        </div>
+        <div id="side-playlists" class="side-list"></div>
+      </div>
+    </nav>
+
+    <main class="main" id="main">
+      <header class="topbar">
+        <div class="nav-arrows">
+          <button class="icon-btn round" onclick="history.back()" title="Back"><i class="ic">left</i></button>
+          <button class="icon-btn round" onclick="history.forward()" title="Forward"><i class="ic">right</i></button>
+        </div>
+        <div class="search-box" id="search-box">
+          <i class="ic">search</i>
+          <input id="search-input" type="search" placeholder="What do you want to listen to?" autocomplete="off">
+          <div id="suggestions" class="suggestions hidden"></div>
+        </div>
+        <div class="top-right">
+          <button class="pill" id="user-btn"></button>
+        </div>
+      </header>
+      <div id="view" class="view"></div>
+    </main>
+
+    <aside class="rightbar hidden" id="rightbar">
+      <div class="panel">
+        <div class="right-tabs">
+          <button data-tab="queue" class="active">Queue</button>
+          <button data-tab="lyrics">Lyrics</button>
+          <button data-tab="related">Related</button>
+          <button class="icon-btn" id="right-close" title="Close"><i class="ic">close</i></button>
+        </div>
+        <div id="right-content" class="right-content"></div>
+      </div>
+    </aside>
+
+    <footer class="player" id="player">
+      <div class="np">
+        <img id="np-art" class="np-art" alt="">
+        <div class="np-text">
+          <a id="np-title" class="np-title"></a>
+          <div id="np-artist" class="np-artist"></div>
+        </div>
+        <button class="icon-btn" id="np-like" title="Like"><i class="ic">heart</i></button>
+      </div>
+      <div class="controls">
+        <div class="buttons">
+          <button class="icon-btn" id="btn-shuffle" title="Shuffle"><i class="ic">shuffle</i></button>
+          <button class="icon-btn" id="btn-prev" title="Previous"><i class="ic">prev</i></button>
+          <button class="play-btn" id="btn-play" title="Play"><i class="ic">play</i></button>
+          <button class="icon-btn" id="btn-next" title="Next"><i class="ic">next</i></button>
+          <button class="icon-btn" id="btn-repeat" title="Repeat"><i class="ic">repeat</i></button>
+        </div>
+        <div class="progress">
+          <span id="time-cur">0:00</span>
+          <input type="range" id="seek" min="0" max="1000" value="0">
+          <span id="time-total">0:00</span>
+        </div>
+      </div>
+      <div class="extra">
+        <span id="radio-badge" class="badge hidden" title="Radio is on"><i class="ic">radio</i></span>
+        <button class="icon-btn" id="btn-lyrics" title="Lyrics"><i class="ic">mic</i></button>
+        <button class="icon-btn" id="btn-queue" title="Queue"><i class="ic">queue</i></button>
+        <button class="icon-btn" id="btn-mute" title="Mute"><i class="ic">volume</i></button>
+        <input type="range" id="volume" min="0" max="100" value="80">
+      </div>
+    </footer>
+  </div>
+
+  <nav class="mobile-nav" id="mobile-nav">
+    <a href="#/home"><i class="ic">home</i><span>Home</span></a>
+    <a href="#/search"><i class="ic">search</i><span>Search</span></a>
+    <a href="#/library"><i class="ic">library</i><span>Library</span></a>
+  </nav>
+
+  <div id="menu" class="menu hidden"></div>
+  <div id="modal-root"></div>
+  <div id="toasts" class="toasts"></div>
+  <audio id="audio" preload="auto"></audio>
+
+  <script src="app.js"></script>
+  <script src="views.js"></script>
+</body>
+</html>
