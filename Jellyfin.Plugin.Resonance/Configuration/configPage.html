@@ -32,7 +32,7 @@
                     <h3 style="margin:0;flex:1">Recent playback failures</h3>
                     <button is="emby-button" type="button" class="raised" id="res-clear-failures"><span>Clear</span></button>
                 </div>
-                <p class="fieldDescription" style="margin:.5em 0">Songs that couldn't be streamed since Jellyfin started (newest first), with the likely cause. The same lines are written to the server log (Dashboard → Logs).</p>
+                <p class="fieldDescription" style="margin:.5em 0">Songs that couldn't be streamed since Jellyfin started (newest first), with the likely cause. When YouTube refuses a song's stream, yt-dlp downloads the song and plays that copy instead, so only songs where that fails too are listed. The same lines are written to the server log (Dashboard → Logs).</p>
                 <div id="res-failures">Loading…</div>
             </div>
 
@@ -191,7 +191,7 @@
                     return '<tr style="border-top:1px solid rgba(127,127,127,.2)">'
                         + '<td style="padding:6px 1em 6px 0;vertical-align:top;white-space:nowrap;opacity:.7">' + esc(new Date(f.time).toLocaleString()) + '</td>'
                         + '<td style="padding:6px 1em 6px 0;vertical-align:top;white-space:nowrap"><a href="' + link + '" target="_blank" rel="noopener">' + esc(f.videoId) + '</a>'
-                        + '<div style="opacity:.6;font-size:.85em">' + (f.stage === 'stream' ? 'audio refused' : 'yt-dlp') + ', cookies ' + (f.cookiesUsed ? 'on' : 'off') + '</div></td>'
+                        + '<div style="opacity:.6;font-size:.85em">' + (f.stage === 'download' ? 'audio refused, yt-dlp download failed' : f.stage === 'stream' ? 'audio refused' : 'yt-dlp') + ', cookies ' + (f.cookiesUsed ? 'on' : 'off') + '</div></td>'
                         + '<td style="padding:6px 0;vertical-align:top">' + (f.hint ? '<div>' + esc(f.hint) + '</div>' : '')
                         + '<details><summary style="cursor:pointer;opacity:.7;font-size:.85em">Error</summary><pre style="white-space:pre-wrap;font-size:.8em;margin:.3em 0">' + esc(f.error) + '</pre></details></td>'
                         + '</tr>';

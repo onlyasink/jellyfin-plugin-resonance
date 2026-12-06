@@ -3,6 +3,14 @@
     "guid": "65373438-9a04-41f9-9ee3-7289005afc01",
     "versions": [
       {
+        "version": "1.0.2.0",
+        "changelog": "Fixes local music not playing in the Resonance player on Jellyfin 12 (it used a sign-in method Jellyfin no longer accepts by default). When YouTube refuses a song's stream (HTTP 403), yt-dlp now downloads the song and plays that copy instead of skipping it, and does so ahead of time for the next song. Stream URLs are fetched over the IP family they were issued for.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/onlyasink/jellyfin-plugin-resonance/main/releases/resonance_1.0.2.0.zip",
+        "checksum": "12f57d6a40ed27ed462fb64cce4894a0",
+        "timestamp": "2026-12-06T11:06:22Z"
+      },
+      {
         "version": "1.0.1.0",
         "changelog": "Shows recent playback failures with their likely cause (including whether cookies would help) on the settings page, checks the cookies file, and logs yt-dlp's full error.",
         "targetAbi": "12.4.0.0",

@@ -95,12 +95,14 @@ Copy `Jellyfin.Plugin.Resonance/bin/Release/net10.0/Jellyfin.Plugin.Resonance.dl
 
 ## When songs fail to play
 
-The player skips a song it can't stream. To find out why, open **Dashboard → Plugins → Resonance**:
+YouTube sometimes refuses to serve a song's stream URL (HTTP 403). When that happens, Resonance has yt-dlp download the song and plays that copy instead, which adds a few seconds before it starts. It does this ahead of time for the next song in the queue. These copies are kept in the plugin's data folder (`stream-cache`), up to 1 GB and for at most two days. Stream URLs are also always fetched over the same IP family (IPv4 or IPv6) they were issued for, since YouTube refuses them otherwise.
+
+The player skips a song only when that fails too. To find out why, open **Dashboard → Plugins → Resonance**:
 
 - **Recent playback failures** lists each song that failed since Jellyfin started, with yt-dlp's or YouTube's error and the likely cause. The cause says whether cookies would help ("Cookies problem: …") or not ("Not cookies: …"), or whether yt-dlp needs updating.
 - **Status → Cookies** shows whether the cookies file is found, has YouTube sign-in cookies, and when they expire.
 
-The same failures are written to Jellyfin's log (**Dashboard → Logs**) as `Could not play <video id> (resolve|stream, cookies on|off): <error> -> <cause>`. Add `"Jellyfin.Plugin.Resonance": "Debug"` under `Serilog → MinimumLevel → Override` in Jellyfin's `config/logging.json` and restart to also see yt-dlp's warnings for songs that did play, and its error from the first (music.youtube.com) attempt.
+The same failures are written to Jellyfin's log (**Dashboard → Logs**) as `Could not play <video id> (resolve|stream|download, cookies on|off): <error> -> <cause>`. Songs that were refused but then played from a yt-dlp copy are logged as information: `YouTube refused the stream for <video id>: … (client …, format …, issued to an IPv4/IPv6 address)`. Add `"Jellyfin.Plugin.Resonance": "Debug"` under `Serilog → MinimumLevel → Override` in Jellyfin's `config/logging.json` and restart to also see yt-dlp's warnings for songs that did play, and its error from the first (music.youtube.com) attempt.
 
 To use cookies, export a Netscape-format `cookies.txt` from music.youtube.com while signed in, ideally from a private browser window that you then close, since YouTube rotates cookies that stay in use in a browser. Put it somewhere the Jellyfin server can read (inside the container, for Docker) and enter that path under *Cookies file*.
 
@@ -129,7 +131,7 @@ The tests cover:
 - text matching and match scoring
 - every import format
 - the playlist mixing algorithms
-- yt-dlp error and cookies-file diagnostics
+- yt-dlp error and cookies-file diagnostics, and stream-URL details (client, format, IP family)
 - the YouTube Music parser, against real API responses (`Jellyfin.Plugin.Resonance.Tests/Fixtures`, from [ytmusicapi](https://github.com/sigma67/ytmusicapi), MIT)
 
 ## Limitations

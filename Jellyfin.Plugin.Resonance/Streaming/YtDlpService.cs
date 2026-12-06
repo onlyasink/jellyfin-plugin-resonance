@@ -71,6 +71,7 @@ public sealed class YtDlpService
     private string? _jsRuntimeArg;
     private bool _jsRuntimeChecked;
     private readonly ConcurrentQueue<StreamFailure> _failures = new();
+    private readonly ConcurrentDictionary<string, Lazy<Task<string>>> _caching = new();
     private string? _warnedCookiesPath;
 
     /// <summary>Initializes a new instance of the <see cref="YtDlpService"/> class.</summary>
@@ -134,7 +135,7 @@ public sealed class YtDlpService
 
     /// <summary>Records a song that could not be streamed, and logs it with its likely cause.</summary>
     /// <param name="videoId">Video id.</param>
-    /// <param name="stage">"resolve" or "stream".</param>
+    /// <param name="stage">"resolve", "stream" or "download".</param>
     /// <param name="error">The error.</param>
     public void RecordFailure(string videoId, string stage, string error)
     {
@@ -215,7 +216,35 @@ public sealed class YtDlpService
         {
             try
             {
-                await ResolveAsync(videoId, CancellationToken.None).ConfigureAwait(false);
+                var rs = await ResolveAsync(videoId, CancellationToken.None).ConfigureAwait(false);
+                if (GetCachedAudio(videoId) is not null)
+                {
+                    return;
+                }
+
+                // make sure YouTube will actually serve this URL, so the next song doesn't stall on a 403
+                var client = _httpClientFactory.CreateClient(Upstream.HttpClientName);
+                var (size, status) = await Upstream.ProbeAsync(client, rs, CancellationToken.None).ConfigureAwait(false);
+                if (Upstream.IsRefusal(status))
+                {
+                    Invalidate(videoId);
+                    rs = await ResolveAsync(videoId, CancellationToken.None).ConfigureAwait(false);
+                    (size, status) = await Upstream.ProbeAsync(client, rs, CancellationToken.None).ConfigureAwait(false);
+                }
+
+                if (Upstream.IsRefusal(status))
+                {
+                    _logger.LogInformation(
+                        "YouTube refused the stream for upcoming {VideoId} with HTTP {Status} ({Url}); downloading it with yt-dlp instead",
+                        videoId,
+                        (int)status,
+                        Upstream.Describe(rs.Url));
+                    await CacheAudioAsync(videoId, CancellationToken.None).ConfigureAwait(false);
+                }
+                else
+                {
+                    rs.Size ??= size;
+                }
             }
             catch (Exception ex)
             {
@@ -329,6 +358,138 @@ public sealed class YtDlpService
         return m.Success && long.TryParse(m.Groups[1].Value, out var s) ? DateTimeOffset.FromUnixTimeSeconds(s) : null;
     }
 
+    // ================================================================ playback copies
+
+    private static string StreamCacheDir => Path.Combine(Plugin.Instance!.DataFolderPath, "stream-cache");
+
+    /// <summary>Returns a copy of the song that yt-dlp downloaded for playback, if there is one.</summary>
+    /// <param name="videoId">Video id.</param>
+    /// <returns>The file path, or null.</returns>
+    public string? GetCachedAudio(string videoId)
+    {
+        ValidateVideoId(videoId);
+        var dir = StreamCacheDir;
+        if (!Directory.Exists(dir))
+        {
+            return null;
+        }
+
+        var file = Directory.EnumerateFiles(dir, videoId + ".*").FirstOrDefault();
+        if (file is not null)
+        {
+            try
+            {
+                File.SetLastWriteTimeUtc(file, DateTime.UtcNow); // keeps recently played songs in the cache
+            }
+            catch (IOException)
+            {
+            }
+        }
+
+        return file;
+    }
+
+    /// <summary>
+    /// Has yt-dlp download the song for playback. Used when YouTube refuses to serve the stream URL directly:
+    /// yt-dlp's own downloader can often still fetch it.
+    /// </summary>
+    /// <param name="videoId">Video id.</param>
+    /// <param name="ct">Cancellation token (the download itself carries on, so a retry can use it).</param>
+    /// <returns>The file path.</returns>
+    public async Task<string> CacheAudioAsync(string videoId, CancellationToken ct)
+    {
+        if (GetCachedAudio(videoId) is { } hit)
+        {
+            return hit;
+        }
+
+        var lazy = _caching.GetOrAdd(videoId, id => new Lazy<Task<string>>(() => DownloadToCacheAsync(id)));
+        try
+        {
+            return await lazy.Value.WaitAsync(ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            if (lazy.IsValueCreated && lazy.Value.IsCompleted)
+            {
+                _caching.TryRemove(videoId, out _);
+            }
+        }
+    }
+
+    /// <summary>Starts <see cref="CacheAudioAsync"/> in the background.</summary>
+    /// <param name="videoId">Video id.</param>
+    public void CacheAudioInBackground(string videoId)
+    {
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await CacheAudioAsync(videoId, CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogDebug(ex, "Background download of {VideoId} failed", videoId);
+            }
+        });
+    }
+
+    private async Task<string> DownloadToCacheAsync(string videoId)
+    {
+        var dir = StreamCacheDir;
+        var tmp = Path.Combine(dir, "tmp-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var sw = Stopwatch.StartNew();
+            var file = await DownloadAudioAsync(videoId, tmp, null, CancellationToken.None).ConfigureAwait(false);
+            var target = Path.Combine(dir, Path.GetFileName(file));
+            File.Move(file, target, overwrite: true);
+            _logger.LogInformation("yt-dlp downloaded {VideoId} for playback in {Ms} ms", videoId, sw.ElapsedMilliseconds);
+            PruneStreamCache(target);
+            return target;
+        }
+        finally
+        {
+            try
+            {
+                Directory.Delete(tmp, recursive: true);
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+        }
+    }
+
+    /// <summary>Keeps the playback copies under 1 GB and no older than two days.</summary>
+    private void PruneStreamCache(string keep)
+    {
+        try
+        {
+            var files = new DirectoryInfo(StreamCacheDir).GetFiles()
+                .Where(f => f.FullName != keep)
+                .OrderBy(f => f.LastWriteTimeUtc)
+                .ToList();
+            var total = files.Sum(f => f.Length) + new FileInfo(keep).Length;
+            foreach (var f in files)
+            {
+                if (total <= 1L << 30 && f.LastWriteTimeUtc > DateTime.UtcNow.AddDays(-2))
+                {
+                    break;
+                }
+
+                total -= f.Length;
+                f.Delete();
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogDebug(ex, "Could not prune the playback cache");
+        }
+    }
+
     // ================================================================ download
 
     /// <summary>Downloads the best audio of a video into <paramref name="directory"/>.</summary>
@@ -344,7 +505,7 @@ public sealed class YtDlpService
         var exe = await GetExecutableAsync(ct).ConfigureAwait(false);
         var args = new List<string>
         {
-            "--no-playlist", "--no-warnings", "--newline", "--no-part", "--no-mtime",
+            "--no-playlist", "--newline", "--no-part", "--no-mtime",
             "-f", "bestaudio[ext=m4a]/bestaudio[acodec=opus]/bestaudio",
             "-o", Path.Combine(directory, videoId + ".%(ext)s"),
             "--progress-template", "download:PROGRESS %(progress._percent_str)s",
@@ -374,7 +535,7 @@ public sealed class YtDlpService
         var file = Directory.EnumerateFiles(directory, videoId + ".*").FirstOrDefault(f => !f.EndsWith(".part", StringComparison.Ordinal));
         if (code != 0 || file is null)
         {
-            throw new InvalidOperationException("yt-dlp download failed: " + LastLines(stderr));
+            throw new InvalidOperationException("yt-dlp download failed: " + StreamDiagnostics.Summarize(stderr));
         }
 
         return file;

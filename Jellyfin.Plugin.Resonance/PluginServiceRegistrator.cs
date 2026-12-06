@@ -22,6 +22,8 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
     public void RegisterServices(IServiceCollection serviceCollection, IServerApplicationHost applicationHost)
     {
         serviceCollection.AddHttpClient();
+        serviceCollection.AddHttpClient(Upstream.HttpClientName)
+            .ConfigurePrimaryHttpMessageHandler(Upstream.CreateHandler);
         serviceCollection.AddMemoryCache();
         serviceCollection.AddHttpContextAccessor();
 
