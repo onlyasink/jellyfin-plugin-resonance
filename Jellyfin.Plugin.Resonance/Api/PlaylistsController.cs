@@ -70,6 +70,13 @@ public sealed class ShareBody
     public List<ShareInfo>? Shares { get; set; }
 }
 
+/// <summary>Body naming a song's artwork.</summary>
+public sealed class ArtworkBody
+{
+    /// <summary>Gets or sets the artwork URL, as the app received it in a track's thumbnail.</summary>
+    public string Url { get; set; } = string.Empty;
+}
+
 /// <summary>Body for duplicating.</summary>
 public sealed class DuplicateBody
 {
@@ -237,6 +244,18 @@ public sealed class PlaylistsController : ResonanceControllerBase
         data.Position = 0;
         await _playlists.SetImageAsync(CurrentUser, id, data, type, ct).ConfigureAwait(false);
         return Ok(_playlists.List(CurrentUser).FirstOrDefault(p => p.Id == id.ToString("N")));
+    }
+
+    /// <summary>Sets the playlist's cover to one of its songs' artwork.</summary>
+    /// <param name="id">Playlist id.</param>
+    /// <param name="body">Body with the artwork URL.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>No content.</returns>
+    [HttpPost("Playlists/{id:guid}/Image/FromArtwork")]
+    public async Task<IActionResult> SetImageFromArtwork([FromRoute] Guid id, [FromBody] ArtworkBody body, CancellationToken ct)
+    {
+        await _playlists.SetImageFromArtworkAsync(CurrentUser, id, body.Url, ct).ConfigureAwait(false);
+        return NoContent();
     }
 
     /// <summary>Removes the playlist's chosen cover (it goes back to a collage of its songs).</summary>

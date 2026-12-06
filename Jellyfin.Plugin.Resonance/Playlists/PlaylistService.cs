@@ -78,6 +78,7 @@ public sealed class PlaylistService
     private readonly ILogger<PlaylistService> _logger;
     private readonly IProviderManager _providerManager;
     private readonly IFileSystem _fileSystem;
+    private readonly IHttpClientFactory _httpClientFactory;
 
     /// <summary>Initializes a new instance of the <see cref="PlaylistService"/> class.</summary>
     /// <param name="playlistManager">Playlist manager.</param>
@@ -89,8 +90,10 @@ public sealed class PlaylistService
     /// <param name="logger">Logger.</param>
     /// <param name="providerManager">Provider manager (saves cover images).</param>
     /// <param name="fileSystem">File system.</param>
-    public PlaylistService(IPlaylistManager playlistManager, ILibraryManager libraryManager, IUserManager userManager, LocalLibraryService local, StreamingLibraryService streaming, RadioService radio, ILogger<PlaylistService> logger, IProviderManager providerManager, IFileSystem fileSystem)
+    /// <param name="httpClientFactory">HTTP clients (fetches YouTube Music artwork for covers).</param>
+    public PlaylistService(IPlaylistManager playlistManager, ILibraryManager libraryManager, IUserManager userManager, LocalLibraryService local, StreamingLibraryService streaming, RadioService radio, ILogger<PlaylistService> logger, IProviderManager providerManager, IFileSystem fileSystem, IHttpClientFactory httpClientFactory)
     {
+        _httpClientFactory = httpClientFactory;
         _providerManager = providerManager;
         _fileSystem = fileSystem;
         _playlistManager = playlistManager;
@@ -315,6 +318,80 @@ public sealed class PlaylistService
         await _providerManager.SaveImage(p, image, mimeType, ImageType.Primary, null, ct).ConfigureAwait(false);
         await p.UpdateToRepositoryAsync(ItemUpdateType.ImageUpdate, ct).ConfigureAwait(false);
         _logger.LogInformation("{User} set a new cover for playlist {Playlist}", user.Username, p.Name);
+    }
+
+    /// <summary>
+    /// Sets a playlist's cover to a song's artwork: either a Jellyfin item image ("Items/{id}/Images/Primary…",
+    /// as the app's thumbnails are written) or a YouTube Music artwork URL. Nothing else is fetched.
+    /// </summary>
+    /// <param name="user">User (must be able to edit the playlist).</param>
+    /// <param name="playlistId">Playlist.</param>
+    /// <param name="url">Artwork URL as the app received it.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task.</returns>
+    public async Task SetImageFromArtworkAsync(User user, Guid playlistId, string url, CancellationToken ct)
+    {
+        GetEditable(user, playlistId);
+        var local = System.Text.RegularExpressions.Regex.Match(url ?? string.Empty, @"^/?Items/([0-9a-fA-F-]{32,36})/Images/Primary", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        if (local.Success)
+        {
+            var item = _libraryManager.GetItemById(Guid.Parse(local.Groups[1].Value));
+            var img = item?.GetImageInfo(ImageType.Primary, 0);
+            if (item is null || !item.IsVisible(user) || img is not { IsLocalFile: true } || !File.Exists(img.Path))
+            {
+                throw new KeyNotFoundException("That song's artwork wasn't found");
+            }
+
+            var mime = Path.GetExtension(img.Path).ToLowerInvariant() switch
+            {
+                ".png" => "image/png",
+                ".webp" => "image/webp",
+                ".gif" => "image/gif",
+                _ => "image/jpeg",
+            };
+            using var copy = new MemoryStream(await File.ReadAllBytesAsync(img.Path, ct).ConfigureAwait(false));
+            await SetImageAsync(user, playlistId, copy, mime, ct).ConfigureAwait(false);
+            return;
+        }
+
+        if (!IsArtworkHost(url))
+        {
+            throw new ArgumentException("Only song artwork can be used as a cover");
+        }
+
+        var client = _httpClientFactory.CreateClient();
+        client.Timeout = TimeSpan.FromSeconds(20);
+        using var res = await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+        var type = res.Content.Headers.ContentType?.MediaType ?? string.Empty;
+        if (!res.IsSuccessStatusCode || !type.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException($"Couldn't download that artwork (HTTP {(int)res.StatusCode})");
+        }
+
+        using var data = new MemoryStream();
+        await res.Content.CopyToAsync(data, ct).ConfigureAwait(false);
+        if (data.Length is 0 or > 10 * 1024 * 1024)
+        {
+            throw new InvalidOperationException("That artwork couldn't be used");
+        }
+
+        data.Position = 0;
+        await SetImageAsync(user, playlistId, data, type, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Whether a URL is YouTube Music artwork (the only remote images used as covers).</summary>
+    /// <param name="url">URL.</param>
+    /// <returns>True for https URLs on Google's image hosts.</returns>
+    public static bool IsArtworkHost(string? url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var u) || u.Scheme != Uri.UriSchemeHttps)
+        {
+            return false;
+        }
+
+        var host = u.Host.ToLowerInvariant();
+        return host.EndsWith(".googleusercontent.com", StringComparison.Ordinal) || host.EndsWith(".ggpht.com", StringComparison.Ordinal)
+            || host == "i.ytimg.com" || host.EndsWith(".ytimg.com", StringComparison.Ordinal);
     }
 
     /// <summary>Removes a chosen cover, so the playlist goes back to a collage of its songs.</summary>

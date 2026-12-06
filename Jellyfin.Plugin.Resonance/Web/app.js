@@ -59,6 +59,9 @@
     logout: 'M10.09 15.59 11.5 17l5-5-5-5-1.41 1.41L12.67 11H3v2h9.67l-2.58 2.59zM19 3H5a2 2 0 0 0-2 2v4h2V5h14v14H5v-4H3v4a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z',
     graph: 'M3.5 18.49l6-6.01 4 4L22 6.92l-1.41-1.41-7.09 7.97-4-4L2 16.99z',
     down: 'M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z',
+    openInFull: 'M21 11V3h-8l3.29 3.29-10 10L3 13v8h8l-3.29-3.29 10-10z',
+    fullscreen: 'M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z',
+    fullscreenExit: 'M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z',
     palette: 'M12 2C6.49 2 2 6.49 2 12s4.49 10 10 10a2.5 2.5 0 0 0 2.5-2.5c0-.61-.23-1.2-.64-1.67a.528.528 0 0 1-.13-.33c0-.28.22-.5.5-.5H16c3.31 0 6-2.69 6-6 0-4.96-4.49-9-10-9zm5.5 11c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm-3-4c-.83 0-1.5-.67-1.5-1.5S13.67 6 14.5 6s1.5.67 1.5 1.5S15.33 9 14.5 9zM5 11.5c0-.83.67-1.5 1.5-1.5s1.5.67 1.5 1.5S7.33 13 6.5 13 5 12.33 5 11.5zm6-4c0 .83-.67 1.5-1.5 1.5S8 8.33 8 7.5 8.67 6 9.5 6s1.5.67 1.5 1.5z',
   };
   R.icon = (name, cls = '') => `<i class="ic ${cls}"><svg viewBox="0 0 24 24"><path d="${ICONS[name] || ICONS.music}"/></svg></i>`;
@@ -366,7 +369,13 @@
   };
   R.dragToDismiss(menuEl, () => R.closeMenu(), () => menuEl.classList.contains('sheet') && menuEl.scrollTop <= 0);
   document.addEventListener('click', (e) => { if (!menuEl._opening && !menuEl.contains(e.target)) R.closeMenu(); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { R.closeMenu(); R.closeModal(); } });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    // close the topmost thing only
+    if (!menuEl.classList.contains('hidden')) R.closeMenu();
+    else if ($('#modal-root .modal-back')) R.closeModal();
+    else if (document.body.classList.contains('immersive-open')) R.immersive.close();
+  });
   $('#main').addEventListener('scroll', () => { if (!menuEl.classList.contains('sheet') && Math.abs($('#main').scrollTop - (menuEl._scroll ?? 0)) > 40) R.closeMenu(); }, { passive: true });
 
   R.modal = (html, { wide = false, onClose } = {}) => {
@@ -480,35 +489,171 @@
     R.artSeed(url).then((s) => { if (s) set(s.h, s.c * 1.2); });
   };
 
-  // The whole app's colour scheme is generated from one seed (see app.css). By default it follows the artwork of the
-  // song that's playing, like Material You's dynamic colour.
+  // ------------------------------------------------------------------ themes
+  // Most themes are a dark M3 tonal scheme generated from one seed colour (see app.css); "Artwork" takes the seed from
+  // the cover of the song that's playing, like Material You's dynamic colour. "Skyline" is a different style, the
+  // original look of aquahuskywx.me: square translucent panels over greyscale photos tinted by one accent colour taken
+  // from that site's sky palette.
   const DEFAULT_SEED = { h: 152, c: 0.15 };
-  const rootStyle = document.documentElement.style;
+  R.THEMES = [
+    { id: 'artwork', name: 'Artwork', desc: 'Colours from the cover of what’s playing', dynamic: true },
+    { id: 'classic', name: 'Resonance', desc: 'The original green', seed: DEFAULT_SEED },
+    { id: 'ocean', name: 'Ocean', seed: { h: 240, c: 0.14 } },
+    { id: 'violet', name: 'Violet', seed: { h: 295, c: 0.15 } },
+    { id: 'rose', name: 'Rose', seed: { h: 355, c: 0.15 } },
+    { id: 'ember', name: 'Ember', seed: { h: 42, c: 0.16 } },
+    { id: 'gold', name: 'Gold', seed: { h: 85, c: 0.13 } },
+    { id: 'mono', name: 'Mono', desc: 'Black and white', seed: { h: 250, c: 0 } },
+    { id: 'skyline', name: 'Skyline', desc: 'Square glass over photos, from aquahuskywx.me', style: 'skyline', seed: { h: 50, c: 0.17 } },
+  ];
+  // aquahuskywx.me's sky colours (lib/theme-utils.ts there), offered as Skyline's accent
+  R.SKY_ACCENTS = [
+    { id: 'hot', name: 'Heat', rgb: [255, 120, 40] },
+    { id: 'sunset', name: 'Sunset', rgb: [255, 90, 20] },
+    { id: 'clear_day', name: 'Clear day', rgb: [255, 200, 60] },
+    { id: 'sunrise', name: 'Sunrise', rgb: [255, 105, 150] },
+    { id: 'thunderstorm', name: 'Thunderstorm', rgb: [138, 100, 255] },
+    { id: 'clear_night', name: 'Clear night', rgb: [80, 120, 220] },
+    { id: 'partly_cloudy', name: 'Partly cloudy', rgb: [100, 180, 255] },
+    { id: 'windy', name: 'Windy', rgb: [100, 200, 180] },
+    { id: 'snow', name: 'Snow', rgb: [180, 220, 255] },
+    { id: 'fog', name: 'Fog', rgb: [160, 160, 180] },
+  ];
+  const skyRgb = (id) => (R.SKY_ACCENTS.find((a) => a.id === id) || R.SKY_ACCENTS[0]).rgb;
+  // "Time of day" walks the sky through the day the way the site follows the weather
+  const skyNow = () => {
+    const h = new Date().getHours() + new Date().getMinutes() / 60;
+    return h >= 5 && h < 7.5 ? 'sunrise' : h >= 7.5 && h < 17 ? 'clear_day' : h >= 17 && h < 20 ? 'sunset' : 'clear_night';
+  };
+  const SKY_WALLPAPERS = 7;
+  const rootEl = document.documentElement;
+  const rootStyle = rootEl.style;
   const themeMeta = document.querySelector('meta[name=theme-color]');
-  R.theme = { dynamic: localStorage.getItem('resonance_theme') !== 'static' };
+  const loadPrefs = () => {
+    try {
+      const p = JSON.parse(localStorage.getItem('resonance_appearance') || 'null');
+      if (p?.theme === 'aquahuskywx') return { ...p, theme: 'skyline' }; // renamed in 1.3
+      if (p?.theme) return p;
+    } catch { /* ignore */ }
+    return { theme: localStorage.getItem('resonance_theme') === 'static' ? 'classic' : 'artwork' };
+  };
+  R.theme = { prefs: loadPrefs() };
+  const themeDef = () => R.THEMES.find((t) => t.id === R.theme.prefs.theme) || R.THEMES[0];
   const applySeed = ({ h, c }) => {
     c = c < 0.02 ? 0.012 : Math.min(0.17, Math.max(0.06, c * 1.35)); // greyscale art gives a near-neutral scheme
     rootStyle.setProperty('--seed-h', h.toFixed(1));
     rootStyle.setProperty('--seed-c', c.toFixed(3));
+    if (themeDef().style) return;
     const [r, g, b] = oklchToRgb(0.105, Math.min(c, 0.014), h);
     themeMeta?.setAttribute('content', `rgb(${r}, ${g}, ${b})`);
   };
+  const cssUrl = (u) => 'url("' + String(u).replace(/["\\\n]/g, encodeURIComponent) + '")';
+  const wallMode = () => R.theme.prefs.wallpaper || 'skyline';
+  /**
+   * Sets the wallpaper behind Skyline: one of the site's photos (a different one each day), the playing song's
+   * artwork, the user's own photo, or nothing.
+   */
+  function applyWallpaper(t) {
+    const mode = wallMode();
+    let src = null, blur = '0px';
+    if (mode === 'skyline') {
+      const day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 864e5);
+      src = `wallpapers/skyline-${(day % SKY_WALLPAPERS) + 1}.jpg`;
+    } else if (mode === 'custom') src = localStorage.getItem('resonance_wallpaper');
+    else if (mode === 'artwork' && t) { src = t.thumbnail ? R.img(t.thumbnail) : R.placeholderArt(t.title); blur = '18px'; }
+    rootEl.dataset.wall = src ? mode : 'none';
+    rootStyle.setProperty('--wallpaper', src ? cssUrl(src) : 'none');
+    rootStyle.setProperty('--wall-blur', blur);
+  }
+  /** Sets Skyline's accent: a sky colour, the sky for this time of day, or a colour from the playing song's cover. */
+  let accentFor = null, skyTimer = 0;
+  function applyAccent(t) {
+    const choice = R.theme.prefs.accent || 'hot';
+    clearInterval(skyTimer);
+    const set = ([r, g, b]) => {
+      rootStyle.setProperty('--sky', `${Math.round(r)} ${Math.round(g)} ${Math.round(b)}`);
+      const [, a, bb] = toOklab(r, g, b);
+      rootStyle.setProperty('--seed-h', (((Math.atan2(bb, a) * 180) / Math.PI + 360) % 360).toFixed(1));
+    };
+    if (choice === 'sky') {
+      accentFor = null;
+      set(skyRgb(skyNow()));
+      skyTimer = setInterval(() => set(skyRgb(skyNow())), 5 * 60000);
+      return;
+    }
+    if (choice !== 'artwork') { accentFor = null; return set(skyRgb(choice)); }
+    const url = t?.thumbnail || null;
+    if (!url) { accentFor = null; return set(t ? oklchToRgb(0.76, 0.14, hashHue(t.title)) : skyRgb('hot')); }
+    if (accentFor === url) return;
+    accentFor = url;
+    R.artSeed(url).then((sd) => {
+      if (accentFor !== url) return;
+      // a near-grey cover gives the site's fog grey rather than a muddy colour
+      set(!sd || sd.c < 0.03 ? skyRgb('fog') : oklchToRgb(0.76, Math.min(0.19, Math.max(0.12, sd.c * 1.4)), sd.h));
+    });
+  }
   let seedFor = null;
   R.theme.follow = (t) => {
-    const url = t?.thumbnail || null;
-    if (!R.theme.dynamic || !t) { seedFor = null; return applySeed(DEFAULT_SEED); }
+    const def = themeDef();
+    if (def.style) { applyWallpaper(t); applyAccent(t); }
+    if (!def.dynamic) { if (seedFor !== def.id) { seedFor = def.id; applySeed(def.seed); } return; }
+    if (!t) { seedFor = null; return applySeed(DEFAULT_SEED); }
+    const url = t.thumbnail || null;
     if (!url) { seedFor = null; return applySeed({ h: hashHue(t.title), c: 0.1 }); } // matches the placeholder cover
     if (seedFor === url) return;
     seedFor = url;
     R.artSeed(url).then((s) => { if (seedFor === url) applySeed(s || { h: hashHue(url), c: 0.1 }); });
   };
-  R.theme.setDynamic = (on) => {
-    R.theme.dynamic = on;
-    localStorage.setItem('resonance_theme', on ? 'dynamic' : 'static');
-    seedFor = null;
-    R.theme.follow(R.player.current());
+  const applyStyle = () => {
+    const def = themeDef();
+    if (def.style) { rootEl.dataset.theme = def.style; themeMeta?.setAttribute('content', '#0a0d0f'); } else { delete rootEl.dataset.theme; delete rootEl.dataset.wall; clearInterval(skyTimer); }
   };
-  applySeed(DEFAULT_SEED);
+  R.theme.set = (prefs) => {
+    R.theme.prefs = { ...R.theme.prefs, ...prefs };
+    localStorage.setItem('resonance_appearance', JSON.stringify(R.theme.prefs));
+    applyStyle();
+    seedFor = accentFor = null;
+    R.theme.follow(R.player?.current());
+  };
+  applyStyle();
+  applySeed(themeDef().seed || DEFAULT_SEED);
+  if (themeDef().style) { applyWallpaper(null); applyAccent(null); }
+
+  // Fluent's "Reveal" (Skyline, mouse only): borders light up as the pointer comes within reach, before it's over them,
+  // and several nearby ones react at once. app.css draws it from --rx/--ry (pointer position) and --rp (0–1 nearness).
+  {
+    const SEL = '.card, .quick, .box, .theme-card, .pill, .btn:not(.white), .side-item, .panel, .main';
+    const REACH = 120;
+    const fine = matchMedia('(hover: hover) and (pointer: fine)');
+    let x = 0, y = 0, raf = 0;
+    const lit = new Set();
+    const dim = (el) => { el.style.setProperty('--rp', '0'); lit.delete(el); };
+    const frame = () => {
+      raf = 0;
+      const modal = document.querySelector('#modal-root .modal');
+      const seen = new Set();
+      for (const el of (modal || document).querySelectorAll(SEL)) {
+        const r = el.getBoundingClientRect();
+        if (!r.width) continue;
+        const dx = Math.max(r.left - x, 0, x - r.right);
+        const dy = Math.max(r.top - y, 0, y - r.bottom);
+        const d = Math.hypot(dx, dy);
+        if (d > REACH) continue;
+        el.style.setProperty('--rx', `${x - r.left}px`);
+        el.style.setProperty('--ry', `${y - r.top}px`);
+        el.style.setProperty('--rp', (1 - d / REACH).toFixed(3));
+        seen.add(el);
+      }
+      for (const el of lit) if (!seen.has(el)) dim(el);
+      for (const el of seen) lit.add(el);
+    };
+    addEventListener('pointermove', (e) => {
+      if (rootEl.dataset.theme !== 'skyline' || !fine.matches || e.pointerType !== 'mouse') return;
+      x = e.clientX; y = e.clientY;
+      raf ||= requestAnimationFrame(frame);
+    }, { passive: true });
+    document.addEventListener('pointerleave', () => [...lit].forEach(dim));
+  }
 
   // ------------------------------------------------------------------ state
   R.state = { me: null, playlists: [], users: null };
@@ -994,6 +1139,10 @@
   }
 
   const cur = () => P.queue[P.index];
+  function queueChanged() {
+    if (R.rightTab === 'queue') R.renderRight();
+    R.immersive?.queueChanged();
+  }
   P.current = cur;
 
   function save() {
@@ -1066,7 +1215,7 @@
       const more = await R.api(`Radio/${P.radio}/Next`, { body: { recent } });
       const have = new Set(P.queue.map((x) => x.key));
       P.queue.push(...more.filter((x) => !have.has(x.key)));
-      if (R.rightTab === 'queue') R.renderRight();
+      queueChanged();
     } catch (e) {
       if (e.status === 404 || e.status === 400) {
         // station expired: restart from the current track
@@ -1152,13 +1301,13 @@
     if (audio.paused) audio.play().catch(R.fail); else audio.pause();
   };
 
-  P.stop = () => { audio.pause(); audio.removeAttribute('src'); P.started = false; syncTrackShown(); R.closeFull?.(); };
+  P.stop = () => { audio.pause(); audio.removeAttribute('src'); P.started = false; syncTrackShown(); R.closeFull?.(); R.immersive?.close(); };
 
   P.playNext = (tracks) => {
     if (!cur()) return P.playTracks(tracks, 0);
     P.queue.splice(P.index + 1, 0, ...tracks.map((t) => ({ ...t, _user: true, _urlAt: t._urlAt || Date.now() })));
     save();
-    if (R.rightTab === 'queue') R.renderRight();
+    queueChanged();
   };
 
   P.addToQueue = (tracks) => {
@@ -1167,7 +1316,7 @@
     while (pos < P.queue.length && P.queue[pos]._user) pos++;
     P.queue.splice(pos, 0, ...tracks.map((t) => ({ ...t, _user: true, _urlAt: t._urlAt || Date.now() })));
     save();
-    if (R.rightTab === 'queue') R.renderRight();
+    queueChanged();
   };
 
   P.removeAt = (i) => {
@@ -1175,7 +1324,7 @@
     P.queue.splice(i, 1);
     if (i < P.index) P.index--;
     save();
-    R.renderRight();
+    queueChanged();
   };
 
   P.clearUpcoming = () => {
@@ -1183,7 +1332,7 @@
     P.radio = null;
     updateButtons();
     save();
-    R.renderRight();
+    queueChanged();
   };
 
   function shuffled(arr) {
@@ -1210,7 +1359,7 @@
     }
     updateButtons();
     save();
-    if (R.rightTab === 'queue') R.renderRight();
+    queueChanged();
   };
 
   P.cycleRepeat = () => {
@@ -1220,8 +1369,8 @@
   };
 
   function updateButtons() {
-    for (const id of ['#btn-shuffle', '#fp-shuffle']) $(id).classList.toggle('on', P.shuffle);
-    for (const id of ['#btn-repeat', '#fp-repeat']) {
+    for (const id of ['#btn-shuffle', '#fp-shuffle', '#imm-shuffle']) $(id).classList.toggle('on', P.shuffle);
+    for (const id of ['#btn-repeat', '#fp-repeat', '#imm-repeat']) {
       const rb = $(id);
       rb.classList.toggle('on', P.repeat !== 'off');
       R.setIcon(rb, P.repeat === 'one' ? 'repeatOne' : 'repeat');
@@ -1245,6 +1394,7 @@
     $('#fp-artist').textContent = t ? R.artistNames(t) : '';
     $('#fp-ctx').textContent = P.context?.title || (P.radio ? 'Radio' : 'Your queue');
     R.theme.follow(t);
+    R.immersive?.update(t);
     P.markPlaying();
     if ('mediaSession' in navigator && t) {
       navigator.mediaSession.metadata = new MediaMetadata({
@@ -1260,7 +1410,7 @@
     const c = cur();
     if (!c) return;
     if (t && t !== c && R.sameTrack(t, c)) c.liked = t.liked;
-    for (const btn of [$('#np-like'), $('#fp-like')]) {
+    for (const btn of [$('#np-like'), $('#fp-like'), $('#imm-like')]) {
       btn.classList.toggle('liked', !!c.liked);
       R.setIcon(btn, c.liked ? 'heartFill' : 'heart');
     }
@@ -1279,6 +1429,9 @@
     const v = $('#volume');
     v.value = Math.round(audio.volume * 100);
     v.style.setProperty('--p', (audio.muted ? 0 : v.value) + '%');
+    const iv = $('#imm-volume');
+    iv.value = v.value;
+    iv.style.setProperty('--p', (audio.muted ? 0 : v.value) + '%');
     R.setIcon($('#btn-mute'), audio.muted || audio.volume === 0 ? 'volumeOff' : 'volume');
   }
 
@@ -1337,6 +1490,7 @@
   const seekers = [
     { input: $('#seek'), cur: $('#time-cur'), wave: makeWave($('#seek-wavy')) },
     { input: $('#fp-seek'), cur: $('#fp-cur'), wave: makeWave($('#fp-seek-wavy')) },
+    { input: $('#imm-seek'), cur: $('#imm-cur') },
   ];
 
   // audio events
@@ -1344,7 +1498,7 @@
     const playing = !audio.paused;
     if (playing && !P.started) { P.started = true; syncTrackShown(); }
     document.body.classList.toggle('is-playing', playing);
-    for (const id of ['#btn-play', '#fp-play']) {
+    for (const id of ['#btn-play', '#fp-play', '#imm-play']) {
       R.setIcon($(id), playing ? 'pause' : 'play');
       $(id).title = playing ? 'Pause' : 'Play';
     }
@@ -1368,8 +1522,10 @@
       sk.wave?.draw();
     }
     $('#time-total').textContent = $('#fp-total').textContent = R.fmt(d);
+    $('#imm-left').textContent = '-' + R.fmt(Math.max(0, d - t));
     $('#mini-progress').style.width = frac * 100 + '%';
     if (R.onTime) R.onTime(t);
+    if (R.immOnTime) R.immOnTime(t);
     if ('mediaSession' in navigator && d && isFinite(d)) {
       try { navigator.mediaSession.setPositionState({ duration: d, position: Math.min(t, d), playbackRate: 1 }); } catch { /* ignore */ }
     }
@@ -1487,7 +1643,7 @@
       sk.dragging = false;
     });
   }
-  $('#volume').addEventListener('input', (e) => { audio.volume = e.target.value / 100; audio.muted = false; updateVolume(); });
+  for (const id of ['#volume', '#imm-volume']) $(id).addEventListener('input', (e) => { audio.volume = e.target.value / 100; audio.muted = false; updateVolume(); });
   $('#btn-mute').onclick = () => { audio.muted = !audio.muted; updateVolume(); save(); };
   $('#btn-queue').onclick = () => R.toggleRight('queue');
   $('#btn-lyrics').onclick = () => R.toggleRight('lyrics');
@@ -1514,6 +1670,161 @@
     else if (e.key === '/') { e.preventDefault(); $('#search-input').focus(); }
   });
   window.addEventListener('beforeunload', () => { report(cur(), false); save(); });
+
+  // ------------------------------------------------------------------ immersive player (desktop)
+  // A full-window Now Playing in the style of Apple Music: the artwork, blurred and drifting, fills the window, with
+  // big artwork and controls on the left and time-synced lyrics (or what's next) on the right.
+  R.immersive = (() => {
+    const el = $('#immersive');
+    const right = $('#imm-right');
+    let tab = localStorage.getItem('resonance_imm_tab') || 'lyrics';
+    let shownFor = null, token = 0;
+    const isOpen = () => document.body.classList.contains('immersive-open');
+    const setTab = (name) => {
+      tab = name;
+      localStorage.setItem('resonance_imm_tab', name);
+      $$('.imm-tabs [data-imm]').forEach((b) => b.classList.toggle('active', b.dataset.imm === name));
+      el.classList.toggle('art-only', name === 'none');
+      shownFor = null;
+      renderRight();
+    };
+    async function renderRight() {
+      const t = cur();
+      R.immOnTime = null;
+      if (!isOpen() || !t) return;
+      if (tab === 'none') { right.replaceChildren(); shownFor = null; return; }
+      if (tab === 'queue') {
+        const box = R.h('<div class="imm-queue"></div>');
+        const next = P.queue.slice(P.index + 1, P.index + 41);
+        box.appendChild(R.h(`<div class="imm-q-head">${next.length ? `Next from ${esc(P.context?.title || (P.radio ? 'Radio' : 'your queue'))}` : 'Nothing queued after this song'}</div>`));
+        next.forEach((x, j) => {
+          const row = R.h(`<button class="imm-q"><img loading="lazy" src="${esc(x.thumbnail ? R.img(x.thumbnail) : R.placeholderArt(x.title))}" alt=""><span><span class="t">${esc(x.title)}</span><span class="s">${esc(R.artistNames(x))}</span></span><span class="d">${R.fmt(x.duration)}</span></button>`);
+          row.onclick = () => P.playAt(P.index + 1 + j);
+          row.oncontextmenu = (e) => { e.preventDefault(); R.trackMenu(e, x); };
+          box.appendChild(row);
+        });
+        const keep = right.querySelector('.imm-queue') ? right.scrollTop : 0;
+        right.classList.remove('synced');
+        right.replaceChildren(box);
+        right.scrollTop = keep;
+        shownFor = t;
+        return;
+      }
+      if (shownFor === t) return;
+      shownFor = t;
+      const my = ++token;
+      right.innerHTML = '<div class="loading"><div class="spinner"></div></div>';
+      right.scrollTop = 0;
+      const ly = await R.buildLyrics(t);
+      if (my !== token || !isOpen()) return;
+      right.replaceChildren(ly.el);
+      right.classList.toggle('synced', !!ly.onTime);
+      R.immOnTime = ly.onTime;
+      ly.onTime?.(audio.currentTime);
+    }
+    // The background is the artwork reduced to a handful of pixels, toned, and smoothly scaled back up: it looks like a
+    // heavy blur but costs nothing to draw, where a real CSS blur over the whole window drags slower machines down.
+    const washCache = new Map();
+    const wash = (url) => {
+      const tone = document.documentElement.dataset.theme === 'skyline' ? 'grey' : 'vivid';
+      const key = tone + url;
+      if (!washCache.has(key)) {
+        washCache.set(key, new Promise((resolve) => {
+          const img = new Image();
+          img.crossOrigin = 'anonymous';
+          img.onload = () => {
+            try {
+              const small = document.createElement('canvas');
+              small.width = small.height = 7;
+              const sx = small.getContext('2d', { willReadFrequently: true });
+              sx.drawImage(img, 0, 0, 7, 7);
+              const id = sx.getImageData(0, 0, 7, 7);
+              const d = id.data;
+              for (let i = 0; i < d.length; i += 4) {
+                let [r, g, b] = [d[i], d[i + 1], d[i + 2]];
+                const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+                if (tone === 'grey') {
+                  r = g = b = l * 0.55;
+                } else {
+                  [r, g, b] = [l + (r - l) * 1.7, l + (g - l) * 1.7, l + (b - l) * 1.7].map((v) => Math.max(0, v) * 0.62);
+                }
+                d[i] = r; d[i + 1] = g; d[i + 2] = b;
+              }
+              sx.putImageData(id, 0, 0);
+              // scale up in steps so the result has no visible grid
+              let src = small;
+              for (const n of [20, 64]) {
+                const c = document.createElement('canvas');
+                c.width = c.height = n;
+                const cx = c.getContext('2d');
+                cx.imageSmoothingQuality = 'high';
+                cx.drawImage(src, 0, 0, n, n);
+                src = c;
+              }
+              resolve(src.toDataURL('image/jpeg', 0.85));
+            } catch { resolve(null); }
+          };
+          img.onerror = () => resolve(null);
+          img.src = url;
+        }));
+        if (washCache.size > 40) washCache.delete(washCache.keys().next().value);
+      }
+      return washCache.get(key);
+    };
+    let washFor = null;
+    const update = (t) => {
+      const art = t ? (t.thumbnail ? R.img(t.thumbnail) : R.placeholderArt(t.title)) : '';
+      $('#imm-art').src = art;
+      washFor = art;
+      if (art) wash(art).then((bg) => {
+        if (washFor !== art) return;
+        const ok = !!bg;
+        $('.imm-bg').classList.toggle('raw', !ok); // couldn't read the picture: fall back to blurring it with CSS
+        for (const id of ['#imm-bg1', '#imm-bg2']) $(id).style.backgroundImage = `url("${(bg || art).replace(/"/g, '%22')}")`;
+      });
+      $('#imm-title').textContent = t?.title || '';
+      $('#imm-artist').textContent = t ? [R.artistNames(t), t.album?.name].filter(Boolean).join(' — ') : '';
+      if (isOpen()) renderRight();
+    };
+    const open = () => {
+      if (R.isMobile() || !cur() || !P.started || isOpen()) return;
+      R.closeMenu();
+      document.body.classList.add('immersive-open');
+      el.setAttribute('aria-hidden', 'false');
+      update(cur());
+      shownFor = null;
+      renderRight();
+      $('#imm-close').focus({ preventScroll: true });
+    };
+    const close = () => {
+      if (!isOpen()) return;
+      document.body.classList.remove('immersive-open');
+      el.setAttribute('aria-hidden', 'true');
+      R.immOnTime = null;
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    };
+    $('#btn-immersive').onclick = open;
+    $('#imm-close').onclick = close;
+    $('#imm-play').onclick = () => P.toggle();
+    $('#imm-next').onclick = () => P.next(false);
+    $('#imm-prev').onclick = () => P.prev();
+    $('#imm-shuffle').onclick = () => P.toggleShuffle();
+    $('#imm-repeat').onclick = () => P.cycleRepeat();
+    $('#imm-like').onclick = () => cur() && R.toggleLike(cur(), $('#imm-like'));
+    $('#imm-more').onclick = (e) => cur() && R.trackMenu(e.currentTarget, cur());
+    $('#imm-art').onclick = () => setTab(tab === 'none' ? 'lyrics' : 'none');
+    $$('.imm-tabs [data-imm]').forEach((b) => { b.onclick = () => setTab(b.dataset.imm); });
+    $('#imm-fs').onclick = () => {
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      else document.documentElement.requestFullscreen?.().catch(() => R.toast("This browser won't go full screen here"));
+    };
+    document.addEventListener('fullscreenchange', () => R.setIcon($('#imm-fs'), document.fullscreenElement ? 'fullscreenExit' : 'fullscreen'));
+    // phones have their own full-screen player
+    matchMedia('(max-width: 800px)').addEventListener('change', (e) => { if (e.matches) close(); });
+    $$('.imm-tabs [data-imm]').forEach((b) => b.classList.toggle('active', b.dataset.imm === tab));
+    el.classList.toggle('art-only', tab === 'none');
+    return { open, close, update, isOpen, queueChanged: () => { if (isOpen() && tab === 'queue') renderRight(); } };
+  })();
 
   // ------------------------------------------------------------------ right panel: queue / lyrics / related
   R.rightTab = null;
@@ -1550,6 +1861,38 @@
   };
 
   let lyricsFor = null;
+  /**
+   * Fetches a song's lyrics and builds them: time-synced lines highlight and follow the song through onTime(seconds),
+   * and clicking a line seeks to it. Returns { el, onTime } (onTime is null for unsynced or missing lyrics).
+   */
+  R.buildLyrics = async (t) => {
+    let ly;
+    try { ly = await R.api('Lyrics', { body: t }); } catch { ly = null; }
+    if (!ly || (!ly.synced && !ly.plain)) return { el: R.h('<div class="empty lyrics-none"><h3>No lyrics</h3><p>We couldn\'t find lyrics for this song.</p></div>'), onTime: null };
+    if (!ly.synced) {
+      return { el: R.h(`<div class="lyrics plain">${ly.plain.split(/\r?\n/).map((l) => `<p>${esc(l) || '&nbsp;'}</p>`).join('')}<div class="lyrics-src">Lyrics: ${esc(ly.source || '')}</div></div>`), onTime: null };
+    }
+    const lines = [];
+    for (const raw of ly.synced.split(/\r?\n/)) {
+      const tags = [...raw.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)];
+      const text = raw.replace(/\[[^\]]*\]/g, '').trim();
+      for (const m of tags) lines.push({ t: +m[1] * 60 + +m[2], text });
+    }
+    lines.sort((x, y) => x.t - y.t);
+    const el = R.h(`<div class="lyrics">${lines.map((l, i) => `<p data-i="${i}">${esc(l.text || '♪')}</p>`).join('')}<div class="lyrics-src">Lyrics: ${esc(ly.source || '')}</div></div>`);
+    const ps = $$('p', el);
+    el.onclick = (e) => { const p = e.target.closest('p'); if (p) audio.currentTime = lines[+p.dataset.i].t; };
+    let last = -2;
+    const onTime = (time) => {
+      let i = lines.findIndex((l) => l.t > time + 0.25) - 1;
+      if (i === -2) i = lines.length - 1;
+      if (i === last) return;
+      last = i;
+      ps.forEach((p, j) => { p.classList.toggle('cur', j === i); p.classList.toggle('past', j < i); p.style.setProperty('--d', Math.min(4, Math.abs(j - i))); });
+      if (i >= 0 && el.isConnected) ps[i].scrollIntoView({ block: 'center', behavior: 'smooth' });
+    };
+    return { el, onTime };
+  };
   R.renderRight = async () => {
     const box = $('#right-content');
     const tab = R.rightTab;
@@ -1583,35 +1926,11 @@
       if (!t) { box.innerHTML = '<div class="empty">Play something to see lyrics</div>'; return; }
       box.innerHTML = '<div class="loading"><div class="spinner"></div></div>';
       lyricsFor = t;
-      let ly;
-      try { ly = await R.api('Lyrics', { body: t }); } catch { ly = null; }
+      const ly = await R.buildLyrics(t);
       if (lyricsFor !== t || R.rightTab !== 'lyrics') return;
-      if (!ly || (!ly.synced && !ly.plain)) { box.innerHTML = `<div class="empty"><h3>No lyrics</h3><p>We couldn't find lyrics for this song.</p></div>`; return; }
-      if (ly.synced) {
-        const lines = [];
-        for (const raw of ly.synced.split(/\r?\n/)) {
-          const tags = [...raw.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)];
-          const text = raw.replace(/\[[^\]]*\]/g, '').trim();
-          for (const m of tags) lines.push({ t: +m[1] * 60 + +m[2], text });
-        }
-        lines.sort((a, b) => a.t - b.t);
-        const el = R.h(`<div class="lyrics">${lines.map((l, i) => `<p data-i="${i}">${esc(l.text || '♪')}</p>`).join('')}<div class="lyrics-src">Lyrics: ${esc(ly.source || '')}</div></div>`);
-        box.replaceChildren(el);
-        const ps = $$('p', el);
-        el.onclick = (e) => { const p = e.target.closest('p'); if (p) audio.currentTime = lines[+p.dataset.i].t; };
-        let last = -1;
-        R.onTime = (time) => {
-          let i = lines.findIndex((l) => l.t > time + 0.25) - 1;
-          if (i === -2) i = lines.length - 1;
-          if (i === last) return;
-          last = i;
-          ps.forEach((p, j) => { p.classList.toggle('cur', j === i); p.classList.toggle('past', j < i); });
-          if (i >= 0) ps[i].scrollIntoView({ block: 'center', behavior: 'smooth' });
-        };
-        R.onTime(audio.currentTime);
-      } else {
-        box.replaceChildren(R.h(`<div class="lyrics plain">${ly.plain.split(/\r?\n/).map((l) => `<p>${esc(l) || '&nbsp;'}</p>`).join('')}<div class="lyrics-src">Lyrics: ${esc(ly.source || '')}</div></div>`));
-      }
+      box.replaceChildren(ly.el);
+      R.onTime = ly.onTime;
+      ly.onTime?.(audio.currentTime);
       return;
     }
     if (tab === 'related') {
@@ -1705,6 +2024,74 @@
       R.go('#/playlist/' + p.id);
     } catch (e) { R.fail(e); }
   };
+  R.themeModal = () => {
+    const swatch = (t) => {
+      if (t.dynamic) return '<span class="sw sw-art"><i></i><i></i><i></i></span>';
+      if (t.style === 'skyline') return '<span class="sw sw-sky"><b>Resonance</b></span>';
+      const { h, c } = t.seed;
+      const k = c < 0.02 ? 0 : 1;
+      return `<span class="sw" style="background:oklch(0.2 ${0.012 * k} ${h})"><i style="background:oklch(0.84 ${Math.min(c, 0.17)} ${h})"></i><i style="background:oklch(0.4 ${Math.min(c, 0.11)} ${h})"></i><i style="background:oklch(0.34 ${Math.min(c, 0.045)} ${h})"></i></span>`;
+    };
+    const m = R.modal(`<h2>Theme</h2><div class="theme-grid">${R.THEMES.map((t) => `<button type="button" class="theme-card" data-id="${t.id}">${swatch(t)}<span class="tn">${esc(t.name)}</span>${t.desc ? `<span class="td">${esc(t.desc)}</span>` : ''}</button>`).join('')}</div>
+      <div class="wall-opts"><div class="label">Accent</div><div class="sky-accents">
+        <button type="button" class="auto" data-accent="sky" title="Time of day"></button>
+        <button type="button" class="art" data-accent="artwork" title="From the cover of what’s playing">${R.icon('music')}</button>
+        ${R.SKY_ACCENTS.map((a) => `<button type="button" data-accent="${a.id}" title="${esc(a.name)}" style="--c:rgb(${a.rgb.join(',')})"></button>`).join('')}
+      </div><div class="label" style="margin-top:16px">Wallpaper</div><div class="chips" style="margin:8px 0 0">
+        <button type="button" class="pill" data-wall="skyline">Skyline photos</button>
+        <button type="button" class="pill" data-wall="artwork">Now playing</button>
+        <button type="button" class="pill" data-wall="custom">Your photo…</button>
+        <button type="button" class="pill" data-wall="none">None</button>
+      </div><input type="file" accept="image/*" hidden></div>
+      <div class="actions"><button class="btn white" data-x>Done</button></div>`, { wide: true });
+    const sync = () => {
+      $$('.theme-card', m).forEach((b) => b.classList.toggle('active', b.dataset.id === R.theme.prefs.theme));
+      m.querySelector('.wall-opts').classList.toggle('hidden', !themeDef().style);
+      $$('[data-wall]', m).forEach((b) => b.classList.toggle('active', b.dataset.wall === wallMode()));
+      $$('[data-accent]', m).forEach((b) => b.classList.toggle('active', b.dataset.accent === (R.theme.prefs.accent || 'hot')));
+    };
+    m.querySelector('.sky-accents').onclick = (e) => {
+      const b = e.target.closest('[data-accent]');
+      if (b) { R.theme.set({ accent: b.dataset.accent }); sync(); }
+    };
+    m.querySelector('.theme-grid').onclick = (e) => {
+      const b = e.target.closest('.theme-card');
+      if (b) { R.theme.set({ theme: b.dataset.id }); sync(); }
+    };
+    const file = m.querySelector('input[type=file]');
+    m.querySelector('.wall-opts .chips').onclick = (e) => {
+      const b = e.target.closest('[data-wall]');
+      if (!b) return;
+      if (b.dataset.wall === 'custom') { file.click(); return; }
+      R.theme.set({ wallpaper: b.dataset.wall });
+      sync();
+    };
+    file.onchange = () => {
+      const f = file.files[0];
+      if (!f) return;
+      const url = URL.createObjectURL(f);
+      const img = new Image();
+      img.onload = () => {
+        // keep it small enough for the browser's storage
+        const scale = Math.min(1, 1920 / Math.max(img.naturalWidth, img.naturalHeight));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.naturalWidth * scale);
+        c.height = Math.round(img.naturalHeight * scale);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        try {
+          localStorage.setItem('resonance_wallpaper', c.toDataURL('image/jpeg', 0.8));
+          R.theme.set({ wallpaper: 'custom' });
+          sync();
+        } catch { R.toast('That picture is too large to keep in this browser', 'err'); }
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); R.toast("That file isn't a picture this browser can read", 'err'); };
+      img.src = url;
+    };
+    m.querySelector('[data-x]').onclick = () => R.closeModal();
+    sync();
+  };
+
   $('#new-playlist').onclick = createPlaylist;
   $('#m-create').onclick = (e) => R.menu(e.currentTarget, [
     { label: 'Playlist', icon: 'playlistAdd', action: createPlaylist },
@@ -1721,7 +2108,7 @@
       R.state.me.canDownload || R.state.me.isAdmin ? { label: 'Downloads', icon: 'download', action: () => R.go('#/downloads') } : null,
       '-',
     ] : []),
-    { label: R.theme.dynamic ? 'Colours: from artwork' : 'Colours: Resonance green', icon: 'palette', action: () => { R.theme.setDynamic(!R.theme.dynamic); R.toast(R.theme.dynamic ? 'Colours now follow the artwork' : 'Colours fixed to Resonance green'); } },
+    { label: 'Theme', icon: 'palette', action: () => R.themeModal() },
     { label: 'Your Jellyfin profile', icon: 'person', action: () => { window.open(R.server + '/web/#/userprofile?userId=' + encodeURIComponent(R.normId(R.state.me.id)), '_blank', 'noopener'); } },
     { label: 'Open Jellyfin', icon: 'export', action: () => { location.href = R.server + '/web/'; } },
     R.state.me?.isAdmin ? { label: 'Resonance settings', icon: 'edit', action: () => { location.href = R.server + '/web/#/configurationpage?name=Resonance'; } } : null,

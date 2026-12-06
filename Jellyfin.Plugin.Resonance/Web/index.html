@@ -109,6 +109,7 @@
         <span id="radio-badge" class="badge hidden" title="Radio is on"><i class="ic">radio</i></span>
         <button class="icon-btn" id="btn-lyrics" title="Lyrics"><i class="ic">mic</i></button>
         <button class="icon-btn" id="btn-queue" title="Queue"><i class="ic">queue</i></button>
+        <button class="icon-btn" id="btn-immersive" title="Full-window player"><i class="ic">openInFull</i></button>
         <button class="icon-btn" id="btn-mute" title="Mute"><i class="ic">volume</i></button>
         <input type="range" id="volume" min="0" max="100" value="80" aria-label="Volume">
       </div>
@@ -150,6 +151,37 @@
       <button class="tonal-btn" id="fp-lyrics"><i class="ic">mic</i><span>Lyrics</span></button>
       <button class="tonal-btn" id="fp-queue"><i class="ic">queue</i><span>Up next</span></button>
       <button class="tonal-btn" id="fp-related"><i class="ic">radio</i><span>Related</span></button>
+    </div>
+  </section>
+
+  <section class="immersive" id="immersive" aria-hidden="true" aria-label="Now playing">
+    <div class="imm-bg" aria-hidden="true"><div class="imm-blob" id="imm-bg1"></div><div class="imm-blob b2" id="imm-bg2"></div></div>
+    <header class="imm-head">
+      <button class="imm-btn" id="imm-close" title="Close (Esc)"><i class="ic">down</i></button>
+      <div class="imm-tabs"><button data-imm="lyrics" class="active">Lyrics</button><button data-imm="queue">Up next</button><button data-imm="none">Artwork</button></div>
+      <button class="imm-btn" id="imm-fs" title="Full screen"><i class="ic">fullscreen</i></button>
+    </header>
+    <div class="imm-body">
+      <div class="imm-left">
+        <div class="imm-art-wrap"><img id="imm-art" class="imm-art" alt=""></div>
+        <div class="imm-panel">
+          <div class="imm-meta">
+            <div class="imm-text"><div class="imm-title" id="imm-title"></div><div class="imm-artist" id="imm-artist"></div></div>
+            <button class="imm-btn" id="imm-like" title="Like"><i class="ic">heart</i></button>
+            <button class="imm-btn" id="imm-more" title="More"><i class="ic">more</i></button>
+          </div>
+          <div class="imm-seek"><input type="range" id="imm-seek" min="0" max="1000" value="0" aria-label="Seek"><div class="imm-times"><span id="imm-cur">0:00</span><span id="imm-left">-0:00</span></div></div>
+          <div class="imm-controls">
+            <button class="imm-btn" id="imm-shuffle" title="Shuffle"><i class="ic">shuffle</i></button>
+            <button class="imm-btn imm-skip" id="imm-prev" title="Previous"><i class="ic">prev</i></button>
+            <button class="imm-btn imm-play" id="imm-play" title="Play"><i class="ic">play</i></button>
+            <button class="imm-btn imm-skip" id="imm-next" title="Next"><i class="ic">next</i></button>
+            <button class="imm-btn" id="imm-repeat" title="Repeat"><i class="ic">repeat</i></button>
+          </div>
+          <div class="imm-volume"><i class="ic">volumeOff</i><input type="range" id="imm-volume" min="0" max="100" value="80" aria-label="Volume"><i class="ic">volume</i></div>
+        </div>
+      </div>
+      <div class="imm-right" id="imm-right"></div>
     </div>
   </section>
 

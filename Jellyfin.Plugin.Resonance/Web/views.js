@@ -386,6 +386,11 @@
 
   async function editModal(pl, { pickNow = false } = {}) {
     const fallback = pl.tracks?.find((t) => t.thumbnail)?.thumbnail;
+    // distinct song artwork, one per album
+    const arts = [];
+    for (const t of pl.tracks || []) {
+      if (t.thumbnail && !arts.some((a) => a.url === t.thumbnail) && arts.length < 24) arts.push({ url: t.thumbnail, title: t.album?.name || t.title });
+    }
     const current = pl.thumbnail || fallback;
     const m = R.modal(`<h2>Edit details</h2><form class="edit-pl">
       <div class="edit-cover">
@@ -396,6 +401,7 @@
         <input type="file" accept="image/jpeg,image/png,image/webp,image/*" hidden>
         <button type="button" class="btn small cover-remove ${pl.customImage ? '' : 'hidden'}">Remove photo</button>
       </div>
+      ${arts.length ? `<div class="cover-songs"><div class="label">Or use a song's artwork</div><div class="cover-strip">${arts.map((a, i) => `<button type="button" data-i="${i}" title="${esc(a.title)}"><img loading="lazy" src="${esc(R.img(a.url))}" alt=""></button>`).join('')}</div></div>` : ''}
       <div class="edit-fields">
         <div class="field"><label>Name</label><input name="n" value="${esc(pl.title)}" required></div>
         <div class="field"><label>Description</label><textarea name="d" style="font-family:inherit;min-height:90px" placeholder="Add an optional description">${esc(pl.description || '')}</textarea></div>
@@ -404,19 +410,31 @@
     const file = m.querySelector('input[type=file]');
     const pick = m.querySelector('.cover-pick');
     const removeBtn = m.querySelector('.cover-remove');
-    let cover = null; // a new picture (Blob), or 'remove'
+    let cover = null; // a new picture (Blob), { url } of a song's artwork, or 'remove'
+    const preview = (src) => { pick.querySelector('img, .ph').outerHTML = `<img src="${esc(src)}" alt="">`; removeBtn.classList.remove('hidden'); };
+    const strip = m.querySelector('.cover-strip');
+    if (strip) {
+      strip.onclick = (e) => {
+        const b = e.target.closest('button');
+        if (!b) return;
+        $$('button', strip).forEach((x) => x.classList.toggle('on', x === b));
+        cover = { url: arts[+b.dataset.i].url };
+        preview(R.img(cover.url));
+      };
+    }
     pick.onclick = () => file.click();
     file.onchange = async () => {
       const f = file.files[0];
       if (!f) return;
       try {
         cover = await squareJpeg(f);
-        pick.querySelector('img, .ph').outerHTML = `<img src="${URL.createObjectURL(cover)}" alt="">`;
-        removeBtn.classList.remove('hidden');
+        strip && $$('button', strip).forEach((x) => x.classList.remove('on'));
+        preview(URL.createObjectURL(cover));
       } catch (err) { R.fail(err); }
     };
     removeBtn.onclick = () => {
       cover = 'remove';
+      strip && $$('button', strip).forEach((x) => x.classList.remove('on'));
       pick.querySelector('img, .ph').outerHTML = fallback && !pl.customImage ? `<img src="${esc(R.img(fallback))}" alt="">` : `<div class="ph">${icon('music')}</div>`;
       removeBtn.classList.add('hidden');
     };
@@ -430,6 +448,7 @@
           await api('Playlists/' + pl.id, { body: { name: e.target.n.value, description: e.target.d.value } });
         }
         if (cover === 'remove') await api(`Playlists/${pl.id}/Image`, { method: 'DELETE' });
+        else if (cover?.url) await api(`Playlists/${pl.id}/Image/FromArtwork`, { body: { url: cover.url } });
         else if (cover) {
           const res = await fetch(R.url(`Resonance/Playlists/${pl.id}/Image`), { method: 'POST', headers: { Authorization: R.authHeader(), 'Content-Type': 'image/jpeg' }, body: cover });
           if (!res.ok) { let msg = 'Could not save the cover'; try { msg = (await res.json()).error || msg; } catch { /* ignore */ } throw new Error(msg); }

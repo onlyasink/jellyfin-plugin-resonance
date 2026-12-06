@@ -27,13 +27,19 @@ Resonance turns a Jellyfin server into a Spotify-style music service for everyon
 
   Every song is matched against your own library first and streams otherwise. You can review the matches and fix them before the playlist is created.
 - **Lyrics.** Time-synced lyrics come from local `.lrc` files, LRCLIB or YouTube Music.
-- **Looks and feels like a music app.** A Spotify-style layout in a Material 3 Expressive theme. Its colours follow the artwork of the song that's playing; you can turn that off in the account menu. On phones it works like a native app:
+- **Playlist covers.** Upload a photo, or pick the artwork of one of the playlist's songs.
+- **Looks and feels like a music app.** A Spotify-style layout in a Material 3 Expressive theme. Pick a theme from the account menu (**Theme**):
+  - **Artwork**: colours follow the cover of the song that's playing.
+  - Fixed colour themes: Resonance green, Ocean, Violet, Rose, Ember, Gold and Mono.
+  - **Skyline**, the original look of [aquahuskywx.me](https://aquahuskywx.me). It has square glass panels over greyscale photos tinted by an accent "fog", Selawik and italic Cascadia Code type, and Fluent's Reveal glow. The accent comes from the site's sky palette, follows the time of day or follows the artwork. The wallpaper can be the bundled Skyline photos (a different one each day), the playing song's artwork, or a photo of your own.
+- **Full-window player (desktop).** The button on the right of the player bar opens an Apple Music-style Now Playing. It shows large artwork over a drifting, blurred version of it, with time-synced lyrics or what's up next beside it. It can go full screen, and Esc closes it.
+- **On phones it works like a native app:**
   - bottom navigation and a floating mini player (tap it for the full-screen player, swipe it to skip)
   - bottom sheets for menus
   - the Back button or gesture closes sheets and the player
   - "Add to Home screen" runs it full screen
 
-  No web fonts or other outside assets are loaded.
+  Fonts and wallpapers ship inside the plugin, so nothing is loaded from outside your server. The fonts are under the SIL Open Font License; see `Web/fonts/LICENSE.txt`.
 
 ## Privacy
 
