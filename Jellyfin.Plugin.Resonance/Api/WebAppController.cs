@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -17,6 +18,33 @@ public sealed class WebAppController : ResonanceControllerBase
         ["icon.png"] = "image/png",
         ["manifest.json"] = "application/manifest+json",
     };
+
+    /// <summary>
+    /// Identifies this build of the plugin. The page asks for its scripts and styles with it (app.js?v=…), so every
+    /// update is fetched fresh instead of a browser or proxy serving the previous version's files from its cache.
+    /// </summary>
+    public static readonly string BuildTag = typeof(WebAppController).Assembly.ManifestModule.ModuleVersionId.ToString("N")[..12];
+
+    private static readonly Lazy<string> IndexHtml = new(() => VersionAssetUrls(ReadResource("index.html") ?? string.Empty, BuildTag));
+
+    /// <summary>Adds the build tag to the page's own script and stylesheet URLs.</summary>
+    /// <param name="html">index.html.</param>
+    /// <param name="tag">Build tag.</param>
+    /// <returns>The page with versioned asset URLs.</returns>
+    public static string VersionAssetUrls(string html, string tag)
+        => Regex.Replace(html, "(href|src)=\"(app\\.css|app\\.js|views\\.js|manifest\\.json)\"", m => $"{m.Groups[1].Value}=\"{m.Groups[2].Value}?v={tag}\"");
+
+    private static string? ReadResource(string file)
+    {
+        using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("Jellyfin.Plugin.Resonance.Web." + file);
+        if (stream is null)
+        {
+            return null;
+        }
+
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
+    }
 
     /// <summary>The web app entry point.</summary>
     /// <returns>index.html.</returns>
@@ -43,13 +71,20 @@ public sealed class WebAppController : ResonanceControllerBase
             return NotFound();
         }
 
+        if (file.Equals("index.html", StringComparison.OrdinalIgnoreCase))
+        {
+            Response.Headers.CacheControl = "no-cache";
+            return Content(IndexHtml.Value, mime);
+        }
+
         var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("Jellyfin.Plugin.Resonance.Web." + file);
         if (stream is null)
         {
             return NotFound();
         }
 
-        Response.Headers.CacheControl = file.EndsWith(".html", StringComparison.Ordinal) ? "no-cache" : "public, max-age=300";
+        // a URL carrying this build's tag never changes; anything else is checked again each time
+        Response.Headers.CacheControl = Request.Query["v"] == BuildTag ? "public, max-age=31536000, immutable" : "no-cache";
         return File(stream, mime);
     }
 
@@ -72,8 +107,7 @@ public sealed class WebAppController : ResonanceControllerBase
             return NotFound();
         }
 
-        // these never change within a version
-        Response.Headers.CacheControl = "public, max-age=604800";
+        Response.Headers.CacheControl = "public, max-age=86400";
         return File(stream, mime);
     }
 
