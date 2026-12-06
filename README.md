@@ -72,14 +72,6 @@ Releases are kept in the repository itself: each version's zip is in `releases/`
 
 It runs the tests, builds the plugin, writes `releases/resonance_1.0.1.0.zip` and adds that version to `manifest.json`. Commit both and push to `main`, and Jellyfin offers the update.
 
-Alternatively, GitHub Actions can build releases instead (`.github/workflows/release.yml`), attaching the zip to a GitHub release rather than committing it. Any of these starts one:
-
-- push a tag like `v1.0.1` (`git tag -a v1.0.1 -m "What changed"` then `git push origin v1.0.1`); the tag message becomes the changelog,
-- publish a GitHub release with a tag like `v1.0.1`; its notes become the changelog, or
-- run **Actions → Release → Run workflow** and type a version and changelog.
-
-The workflow runs the tests, builds the DLL, zips it with a `meta.json`, attaches the zip to the release, and adds the version (with its MD5 checksum) to `manifest.json` on `main`. If `main` is branch-protected, allow GitHub Actions to push to it.
-
 ### By hand
 
 ```bash
@@ -100,6 +92,17 @@ Copy `Jellyfin.Plugin.Resonance/bin/Release/net10.0/Jellyfin.Plugin.Resonance.dl
    "menuLinks": [{ "name": "Resonance", "icon": "graphic_eq", "url": "/Resonance/App/" }]
    ```
 5. **Other Jellyfin apps.** Saved streaming songs appear under **Channels → Resonance** (Saved songs, Saved albums, All streaming songs). Playlists that mix local and streaming songs play in any client. If streaming songs fail in other apps but work in the Resonance player, set *Server URL for streams* to the address those apps use.
+
+## When songs fail to play
+
+The player skips a song it can't stream. To find out why, open **Dashboard → Plugins → Resonance**:
+
+- **Recent playback failures** lists each song that failed since Jellyfin started, with yt-dlp's or YouTube's error and the likely cause. The cause says whether cookies would help ("Cookies problem: …") or not ("Not cookies: …"), or whether yt-dlp needs updating.
+- **Status → Cookies** shows whether the cookies file is found, has YouTube sign-in cookies, and when they expire.
+
+The same failures are written to Jellyfin's log (**Dashboard → Logs**) as `Could not play <video id> (resolve|stream, cookies on|off): <error> -> <cause>`. Add `"Jellyfin.Plugin.Resonance": "Debug"` under `Serilog → MinimumLevel → Override` in Jellyfin's `config/logging.json` and restart to also see yt-dlp's warnings for songs that did play, and its error from the first (music.youtube.com) attempt.
+
+To use cookies, export a Netscape-format `cookies.txt` from music.youtube.com while signed in, ideally from a private browser window that you then close, since YouTube rotates cookies that stay in use in a browser. Put it somewhere the Jellyfin server can read (inside the container, for Docker) and enter that path under *Cookies file*.
 
 ## How it works
 
@@ -126,6 +129,7 @@ The tests cover:
 - text matching and match scoring
 - every import format
 - the playlist mixing algorithms
+- yt-dlp error and cookies-file diagnostics
 - the YouTube Music parser, against real API responses (`Jellyfin.Plugin.Resonance.Tests/Fixtures`, from [ytmusicapi](https://github.com/sigma67/ytmusicapi), MIT)
 
 ## Limitations

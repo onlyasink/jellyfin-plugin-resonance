@@ -56,7 +56,8 @@ public sealed class StreamController : ResonanceControllerBase
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _logger.LogWarning(ex, "Stream resolution failed for {VideoId}", videoId);
+            // YtDlpService has already logged and recorded the yt-dlp error
+            _logger.LogDebug(ex, "Stream resolution failed for {VideoId}", videoId);
             Response.StatusCode = StatusCodes.Status502BadGateway;
             await Response.WriteAsync("Could not resolve stream: " + ex.Message, ct).ConfigureAwait(false);
             return;
@@ -92,6 +93,16 @@ public sealed class StreamController : ResonanceControllerBase
 
             using var req = NewRequest(rs, null, null);
             using var resp = await client.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+            if (!resp.IsSuccessStatusCode)
+            {
+                _ytDlp.RecordFailure(
+                    videoId,
+                    "stream",
+                    string.Create(CultureInfo.InvariantCulture, $"YouTube answered HTTP {(int)resp.StatusCode} {resp.ReasonPhrase}, after fetching a fresh stream URL"));
+                Response.StatusCode = StatusCodes.Status502BadGateway;
+                return;
+            }
+
             Response.StatusCode = (int)resp.StatusCode;
             await using var s = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
             await s.CopyToAsync(Response.Body, ct).ConfigureAwait(false);
@@ -151,7 +162,10 @@ public sealed class StreamController : ResonanceControllerBase
 
             if (!resp.IsSuccessStatusCode)
             {
-                _logger.LogWarning("Upstream returned {Status} for {VideoId} at {Pos}", resp.StatusCode, videoId, pos);
+                _ytDlp.RecordFailure(
+                    videoId,
+                    "stream",
+                    string.Create(CultureInfo.InvariantCulture, $"YouTube answered HTTP {(int)resp.StatusCode} {resp.ReasonPhrase} at byte {pos}{(retried ? ", after fetching a fresh stream URL" : string.Empty)}"));
                 if (pos == start && !Response.HasStarted)
                 {
                     Response.StatusCode = StatusCodes.Status502BadGateway;

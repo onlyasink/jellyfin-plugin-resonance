@@ -3,6 +3,14 @@
     "guid": "65373438-9a04-41f9-9ee3-7289005afc01",
     "versions": [
       {
+        "version": "1.0.1.0",
+        "changelog": "Shows recent playback failures with their likely cause (including whether cookies would help) on the settings page, checks the cookies file, and logs yt-dlp's full error.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/onlyasink/jellyfin-plugin-resonance/main/releases/resonance_1.0.1.0.zip",
+        "checksum": "6bcdebe8fd159541608288269e3a6aef",
+        "timestamp": "2026-12-06T10:47:58Z"
+      },
+      {
         "version": "1.0.0.0",
         "changelog": "Initial release.",
         "targetAbi": "12.4.0.0",

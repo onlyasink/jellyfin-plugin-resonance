@@ -54,7 +54,17 @@ public sealed class AdminController : ResonanceControllerBase
             downloadPath = downloadPathStatus,
             activeDownloads = _downloads.List(null).Count(d => d.Status is "queued" or "downloading" or "processing" or "scanning"),
             channelId = _local.ChannelId,
+            recentFailures = _ytDlp.RecentFailures,
         });
+    }
+
+    /// <summary>Clears the list of recent playback failures.</summary>
+    /// <returns>No content.</returns>
+    [HttpDelete("Admin/Failures")]
+    public IActionResult ClearFailures()
+    {
+        _ytDlp.ClearFailures();
+        return NoContent();
     }
 
     /// <summary>Installs or updates yt-dlp.</summary>

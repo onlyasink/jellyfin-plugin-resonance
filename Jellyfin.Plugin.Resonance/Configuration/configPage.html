@@ -27,6 +27,15 @@
                 <pre id="res-test-out" style="white-space:pre-wrap;font-size:.85em;margin:1em 0 0"></pre>
             </div>
 
+            <div class="verticalSection" style="background:rgba(127,127,127,.08);padding:1em;border-radius:6px">
+                <div style="display:flex;align-items:center;gap:1em">
+                    <h3 style="margin:0;flex:1">Recent playback failures</h3>
+                    <button is="emby-button" type="button" class="raised" id="res-clear-failures"><span>Clear</span></button>
+                </div>
+                <p class="fieldDescription" style="margin:.5em 0">Songs that couldn't be streamed since Jellyfin started (newest first), with the likely cause. The same lines are written to the server log (Dashboard → Logs).</p>
+                <div id="res-failures">Loading…</div>
+            </div>
+
             <form id="ResonanceConfigForm">
                 <h3>Streaming (YouTube Music)</h3>
                 <div class="checkboxContainer checkboxContainer-withDescription">
@@ -47,7 +56,7 @@
                 </div>
                 <div class="inputContainer">
                     <input is="emby-input" type="text" data-key="YtDlpCookiesPath" label="Cookies file (optional)">
-                    <div class="fieldDescription">Netscape-format cookies.txt for a YouTube account — helps if YouTube asks to "confirm you're not a bot" or for age-restricted songs.</div>
+                    <div class="fieldDescription">Full path, as the Jellyfin server sees it (e.g. inside the Docker container), to a Netscape-format cookies.txt exported from music.youtube.com while signed in. Helps if YouTube asks to "confirm you're not a bot" or for age-restricted songs. The Status above shows whether the file is found and still signed in.</div>
                 </div>
                 <div class="inputContainer">
                     <input is="emby-input" type="text" data-key="YtDlpExtraArgs" label="Extra yt-dlp arguments (optional)">
@@ -162,10 +171,36 @@
                         ['Download folder', s.downloadPath === 'missing' ? '<span style="color:#e57373">folder does not exist</span>' : s.downloadPath ? 'ok' : 'not configured (downloads disabled)'],
                         ['Active downloads', esc(s.activeDownloads)],
                         ['Cached streams', esc(t.cachedStreams)],
+                        ['Cookies', colour(t.cookiesLevel, t.cookies)],
                     ];
                     box.innerHTML = '<table style="border-collapse:collapse">' + rows.map(function (r) { return '<tr><td style="padding:2px 1.5em 2px 0;opacity:.7">' + r[0] + '</td><td>' + r[1] + '</td></tr>'; }).join('') + '</table>';
+                    renderFailures(s.recentFailures || []);
                 }, function () { box.textContent = 'Could not load status.'; });
             }
+
+            function colour(level, text) {
+                var c = level === 'error' ? '#e57373' : level === 'warn' ? '#ffb74d' : level === 'ok' ? '#81c784' : '';
+                return c ? '<span style="color:' + c + '">' + esc(text) + '</span>' : esc(text);
+            }
+
+            function renderFailures(list) {
+                var box = page.querySelector('#res-failures');
+                if (!list.length) { box.textContent = 'None.'; return; }
+                box.innerHTML = '<table style="border-collapse:collapse;width:100%">' + list.map(function (f) {
+                    var link = 'https://music.youtube.com/watch?v=' + encodeURIComponent(f.videoId);
+                    return '<tr style="border-top:1px solid rgba(127,127,127,.2)">'
+                        + '<td style="padding:6px 1em 6px 0;vertical-align:top;white-space:nowrap;opacity:.7">' + esc(new Date(f.time).toLocaleString()) + '</td>'
+                        + '<td style="padding:6px 1em 6px 0;vertical-align:top;white-space:nowrap"><a href="' + link + '" target="_blank" rel="noopener">' + esc(f.videoId) + '</a>'
+                        + '<div style="opacity:.6;font-size:.85em">' + (f.stage === 'stream' ? 'audio refused' : 'yt-dlp') + ', cookies ' + (f.cookiesUsed ? 'on' : 'off') + '</div></td>'
+                        + '<td style="padding:6px 0;vertical-align:top">' + (f.hint ? '<div>' + esc(f.hint) + '</div>' : '')
+                        + '<details><summary style="cursor:pointer;opacity:.7;font-size:.85em">Error</summary><pre style="white-space:pre-wrap;font-size:.8em;margin:.3em 0">' + esc(f.error) + '</pre></details></td>'
+                        + '</tr>';
+                }).join('') + '</table>';
+            }
+
+            page.querySelector('#res-clear-failures').addEventListener('click', function () {
+                ApiClient.ajax({ type: 'DELETE', url: ApiClient.getUrl('Resonance/Admin/Failures') }).then(loadStatus, loadStatus);
+            });
 
             page.addEventListener('pageshow', function () {
                 var appUrl = ApiClient.getUrl('Resonance/App/');

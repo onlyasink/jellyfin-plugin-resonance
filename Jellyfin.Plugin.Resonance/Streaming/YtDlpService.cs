@@ -70,6 +70,8 @@ public sealed class YtDlpService
     private string? _resolvedPath;
     private string? _jsRuntimeArg;
     private bool _jsRuntimeChecked;
+    private readonly ConcurrentQueue<StreamFailure> _failures = new();
+    private string? _warnedCookiesPath;
 
     /// <summary>Initializes a new instance of the <see cref="YtDlpService"/> class.</summary>
     /// <param name="logger">Logger.</param>
@@ -116,7 +118,52 @@ public sealed class YtDlpService
         status["jsRuntime"] = await GetJsRuntimeArgAsync(ct).ConfigureAwait(false) ?? "none found";
         status["ffmpeg"] = FfmpegPath;
         status["cachedStreams"] = _cache.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var (level, text) = StreamDiagnostics.InspectCookies(Plugin.Instance!.Configuration.YtDlpCookiesPath, DateTimeOffset.UtcNow);
+        status["cookies"] = text;
+        status["cookiesLevel"] = level;
         return status;
+    }
+
+    // ================================================================ failures
+
+    /// <summary>Gets the most recent songs that could not be streamed, newest first.</summary>
+    public IReadOnlyList<StreamFailure> RecentFailures => _failures.Reverse().ToList();
+
+    /// <summary>Forgets the recorded failures.</summary>
+    public void ClearFailures() => _failures.Clear();
+
+    /// <summary>Records a song that could not be streamed, and logs it with its likely cause.</summary>
+    /// <param name="videoId">Video id.</param>
+    /// <param name="stage">"resolve" or "stream".</param>
+    /// <param name="error">The error.</param>
+    public void RecordFailure(string videoId, string stage, string error)
+    {
+        var cookiesUsed = CookiesFileInUse();
+        var hint = StreamDiagnostics.Classify(error, cookiesUsed);
+        _logger.LogWarning(
+            "Could not play {VideoId} ({Stage}, cookies {Cookies}): {Error}{Hint}",
+            videoId,
+            stage,
+            cookiesUsed ? "on" : "off",
+            error,
+            hint.Length > 0 ? " -> " + hint : string.Empty);
+
+        var now = DateTimeOffset.UtcNow;
+        if (_failures.Any(f => f.VideoId == videoId && f.Stage == stage && now - f.Time < TimeSpan.FromSeconds(30)))
+        {
+            return; // the player retries once; keep one row per failure
+        }
+
+        _failures.Enqueue(new StreamFailure { Time = now, VideoId = videoId, Stage = stage, Error = error, Hint = hint, CookiesUsed = cookiesUsed });
+        while (_failures.Count > 50 && _failures.TryDequeue(out _))
+        {
+        }
+    }
+
+    private static bool CookiesFileInUse()
+    {
+        var path = Plugin.Instance?.Configuration.YtDlpCookiesPath;
+        return !string.IsNullOrWhiteSpace(path) && File.Exists(path);
     }
 
     // ================================================================ resolve
@@ -186,7 +233,7 @@ public sealed class YtDlpService
             var exe = await GetExecutableAsync(CancellationToken.None).ConfigureAwait(false);
             var args = new List<string>
             {
-                "-J", "--no-playlist", "--no-warnings", "--no-progress",
+                "-J", "--no-playlist", "--no-progress",
                 "-f", string.IsNullOrWhiteSpace(cfg.StreamFormat) ? "bestaudio[ext=m4a]/bestaudio" : cfg.StreamFormat,
             };
             await AddCommonArgsAsync(args, CancellationToken.None).ConfigureAwait(false);
@@ -197,13 +244,26 @@ public sealed class YtDlpService
             if (code != 0 || string.IsNullOrWhiteSpace(stdout))
             {
                 // fall back to the regular YouTube URL (some tracks are only reachable there)
+                var musicError = StreamDiagnostics.Summarize(stderr);
+                _logger.LogDebug("yt-dlp failed for {VideoId} on music.youtube.com, trying youtube.com: {Error}", videoId, musicError);
                 args[^1] = "https://www.youtube.com/watch?v=" + videoId;
                 (code, stdout, stderr) = await RunAsync(exe, args, TimeSpan.FromSeconds(90), CancellationToken.None).ConfigureAwait(false);
+                if (code != 0 || string.IsNullOrWhiteSpace(stdout))
+                {
+                    var error = StreamDiagnostics.Summarize(stderr);
+                    if (musicError.Length > 0 && musicError != error)
+                    {
+                        error = "music.youtube.com: " + musicError + " || youtube.com: " + error;
+                    }
+
+                    RecordFailure(videoId, "resolve", error);
+                    throw new InvalidOperationException("yt-dlp could not resolve " + videoId + ": " + error);
+                }
             }
 
-            if (code != 0 || string.IsNullOrWhiteSpace(stdout))
+            if (!string.IsNullOrWhiteSpace(stderr))
             {
-                throw new InvalidOperationException("yt-dlp could not resolve " + videoId + ": " + LastLines(stderr));
+                _logger.LogDebug("yt-dlp warnings for {VideoId}: {Warnings}", videoId, StreamDiagnostics.Summarize(stderr));
             }
 
             using var doc = JsonDocument.Parse(stdout);
@@ -552,10 +612,18 @@ public sealed class YtDlpService
             args.Add(js);
         }
 
-        if (!string.IsNullOrWhiteSpace(cfg.YtDlpCookiesPath) && File.Exists(cfg.YtDlpCookiesPath))
+        if (!string.IsNullOrWhiteSpace(cfg.YtDlpCookiesPath))
         {
-            args.Add("--cookies");
-            args.Add(cfg.YtDlpCookiesPath);
+            if (File.Exists(cfg.YtDlpCookiesPath))
+            {
+                args.Add("--cookies");
+                args.Add(cfg.YtDlpCookiesPath);
+            }
+            else if (_warnedCookiesPath != cfg.YtDlpCookiesPath)
+            {
+                _warnedCookiesPath = cfg.YtDlpCookiesPath;
+                _logger.LogWarning("The cookies file {Path} does not exist, so yt-dlp is running without cookies", cfg.YtDlpCookiesPath);
+            }
         }
 
         if (!string.IsNullOrWhiteSpace(cfg.YtDlpExtraArgs))
