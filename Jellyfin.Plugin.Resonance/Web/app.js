@@ -729,8 +729,32 @@
     row.className = grid || items.every((c) => c.type === 'category') ? 'grid' : 'shelf';
     items.forEach((c) => row.appendChild(R.cardEl(c)));
     wrap.appendChild(row);
+    if (row.className === 'shelf') {
+      let head = wrap.querySelector('h2.section');
+      if (!head) { head = R.h('<h2 class="section shelf-untitled"></h2>'); wrap.prepend(head); }
+      addScrollButtons(head, row);
+    }
     return wrap;
   };
+
+  /** Previous/next buttons for a horizontally scrolling row, shown only while it overflows. */
+  function addScrollButtons(head, row) {
+    const btns = R.h(`<span class="shelf-btns"><button class="icon-btn round" title="Scroll left" aria-label="Scroll left">${R.icon('left')}</button><button class="icon-btn round" title="Scroll right" aria-label="Scroll right">${R.icon('right')}</button></span>`);
+    const [prev, next] = btns.children;
+    head.appendChild(btns);
+    const step = () => Math.max(200, row.clientWidth * 0.85);
+    prev.onclick = () => row.scrollBy({ left: -step(), behavior: 'smooth' });
+    next.onclick = () => row.scrollBy({ left: step(), behavior: 'smooth' });
+    const update = () => {
+      const max = row.scrollWidth - row.clientWidth;
+      btns.classList.toggle('hidden', max <= 2);
+      prev.disabled = row.scrollLeft <= 2;
+      next.disabled = row.scrollLeft >= max - 2;
+    };
+    row.addEventListener('scroll', update, { passive: true });
+    if ('ResizeObserver' in window) new ResizeObserver(update).observe(row);
+    requestAnimationFrame(update);
+  }
 
   // ------------------------------------------------------------------ track list
   /**
@@ -949,7 +973,9 @@
     loadToken: 0,
     failedToken: -1,
     fails: 0,
+    started: false, // whether a song has been started this session: the now-playing bar stays hidden until then
   });
+  const syncTrackShown = () => document.body.classList.toggle('no-track', !P.queue[P.index] || !P.started);
 
   function playbackFailed(t, why) {
     if (P.failedToken === P.loadToken) return;
@@ -1007,6 +1033,7 @@
     const t = cur();
     if (!t) return;
     P.listened = 0; P.lastTime = 0; P.retried = false; P.ended = false;
+    if (autoplay) P.started = true;
     const token = ++P.loadToken;
     showNowPlaying();
     try {
@@ -1124,7 +1151,7 @@
     if (audio.paused) audio.play().catch(R.fail); else audio.pause();
   };
 
-  P.stop = () => { audio.pause(); audio.removeAttribute('src'); };
+  P.stop = () => { audio.pause(); audio.removeAttribute('src'); P.started = false; syncTrackShown(); R.closeFull?.(); };
 
   P.playNext = (tracks) => {
     if (!cur()) return P.playTracks(tracks, 0);
@@ -1211,7 +1238,7 @@
     }).join(', ') : '';
     P.syncLike(t);
     document.title = t ? `${t.title} • ${R.artistNames(t)}` : 'Resonance';
-    document.body.classList.toggle('no-track', !t);
+    syncTrackShown();
     $('#fp-art').src = artFor(t);
     $('#fp-title').textContent = t?.title || '';
     $('#fp-artist').textContent = t ? R.artistNames(t) : '';
@@ -1314,6 +1341,7 @@
   // audio events
   function syncPlaying() {
     const playing = !audio.paused;
+    if (playing && !P.started) { P.started = true; syncTrackShown(); }
     document.body.classList.toggle('is-playing', playing);
     for (const id of ['#btn-play', '#fp-play']) {
       R.setIcon($(id), playing ? 'pause' : 'play');
@@ -1386,7 +1414,7 @@
   const fp = $('#fullplayer');
   let fpOverlay = 0;
   R.openFull = () => {
-    if (!cur() || fp.classList.contains('open')) return;
+    if (!cur() || !P.started || fp.classList.contains('open')) return;
     fp.classList.add('open');
     fp.setAttribute('aria-hidden', 'false');
     fpOverlay = R.pushOverlay(() => { fpOverlay = 0; R.closeFull(); });
