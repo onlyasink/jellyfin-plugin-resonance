@@ -148,8 +148,10 @@
   R.img = (path) => (path ? R.url(path) : '');
   R.mediaUrl = (path) => {
     const u = R.url(path);
-    if (!u.startsWith(R.server)) return u;
-    return u + (u.includes('?') ? '&' : '?') + 'api_key=' + encodeURIComponent(R.auth?.token || '') + (path.startsWith('Audio/') ? '&DeviceId=' + encodeURIComponent(deviceId) + '&UserId=' + (R.auth?.userId || '') : '');
+    // streaming songs use signed URLs that need no token
+    if (!u.startsWith(R.server) || /^\/?Resonance\/Stream\//.test(path)) return u;
+    // Jellyfin only reads the legacy api_key parameter when legacy authorization is enabled; ApiKey always works
+    return u + (u.includes('?') ? '&' : '?') + 'ApiKey=' + encodeURIComponent(R.auth?.token || '') + (path.startsWith('Audio/') ? '&DeviceId=' + encodeURIComponent(deviceId) + (R.auth?.userId ? '&UserId=' + encodeURIComponent(R.auth.userId) : '') : '');
   };
 
   R.api = async (path, opts = {}) => {

@@ -436,7 +436,7 @@ public sealed class StreamingLibraryService
 
     /// <summary>Returns the relative URL used by the web player for a local item.</summary>
     /// <param name="id">Item id.</param>
-    /// <returns>URL (needs api_key appended by the client).</returns>
+    /// <returns>URL (the client appends its token as ApiKey).</returns>
     public static string LocalStreamUrl(Guid id)
         => "Audio/" + id.ToString("N") + "/universal?Container=opus,webm|opus,mp3,aac,m4a|aac,m4b|aac,flac,webma,webm|webma,wav,ogg&TranscodingContainer=mp4&TranscodingProtocol=http&AudioCodec=aac&MaxStreamingBitrate=320000000";
 
