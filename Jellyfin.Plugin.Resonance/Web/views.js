@@ -10,7 +10,7 @@
       ? `<img class="cover ${round ? 'round' : ''}" src="${esc(R.img(cover))}" alt="">`
       : `<div class="cover ph ${round ? 'round' : ''}" style="display:flex;background:${color || R.hashColor(title)}">${icon(placeholder)}</div>`;
     const el = h(`<div class="page-header">${coverHtml}<div class="meta"><div class="kind">${esc(kind)}</div><h1>${esc(title)}</h1>${desc ? `<div class="desc">${esc(desc)}</div>` : ''}<div class="sub">${sub || ''}</div></div></div>`);
-    if (color) el.style.setProperty('--hdr', color); else R.tint(cover || title, el);
+    if (color) R.headerColor(el, color); else R.tint(cover || title, el);
     return el;
   }
 

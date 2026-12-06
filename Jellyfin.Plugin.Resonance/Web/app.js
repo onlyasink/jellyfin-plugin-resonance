@@ -58,6 +58,8 @@
     person: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 4c1.93 0 3.5 1.57 3.5 3.5S13.93 13 12 13s-3.5-1.57-3.5-3.5S10.07 6 12 6zm0 14c-2.03 0-4.43-.82-6.14-2.88a9.947 9.947 0 0 1 12.28 0C16.43 19.18 14.03 20 12 20z',
     logout: 'M10.09 15.59 11.5 17l5-5-5-5-1.41 1.41L12.67 11H3v2h9.67l-2.58 2.59zM19 3H5a2 2 0 0 0-2 2v4h2V5h14v14H5v-4H3v4a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z',
     graph: 'M3.5 18.49l6-6.01 4 4L22 6.92l-1.41-1.41-7.09 7.97-4-4L2 16.99z',
+    down: 'M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z',
+    palette: 'M12 2C6.49 2 2 6.49 2 12s4.49 10 10 10a2.5 2.5 0 0 0 2.5-2.5c0-.61-.23-1.2-.64-1.67a.528.528 0 0 1-.13-.33c0-.28.22-.5.5-.5H16c3.31 0 6-2.69 6-6 0-4.96-4.49-9-10-9zm5.5 11c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm-3-4c-.83 0-1.5-.67-1.5-1.5S13.67 6 14.5 6s1.5.67 1.5 1.5S15.33 9 14.5 9zM5 11.5c0-.83.67-1.5 1.5-1.5s1.5.67 1.5 1.5S7.33 13 6.5 13 5 12.33 5 11.5zm6-4c0 .83-.67 1.5-1.5 1.5S8 8.33 8 7.5 8.67 6 9.5 6s1.5.67 1.5 1.5z',
   };
   R.icon = (name, cls = '') => `<i class="ic ${cls}"><svg viewBox="0 0 24 24"><path d="${ICONS[name] || ICONS.music}"/></svg></i>`;
   const hydrateIcons = (root = document) => {
@@ -241,20 +243,93 @@
     R.toast(err?.message || String(err), 'err');
   };
 
+  R.isMobile = () => matchMedia('(max-width: 800px)').matches;
+
+  // Overlays on phones (sheets, dialogs, the full-screen player) each get a history entry, so the system Back
+  // button or gesture closes them instead of leaving the page. Each entry carries the overlay's id; on popstate
+  // every overlay above the entry we landed on closes.
+  const overlays = [];
+  let overlaySeq = 0, backPending = false;
+  const afterBack = [];
+  R.pushOverlay = (close) => {
+    const o = { id: ++overlaySeq, close };
+    overlays.push(o);
+    const push = () => history.pushState({ ...(history.state || {}), ov: o.id }, '');
+    if (backPending) afterBack.push(push); else push();
+    return o.id;
+  };
+  /** Forget an overlay that the UI closed itself, and step back over its history entry. */
+  R.dropOverlay = (id) => {
+    const i = overlays.findIndex((o) => o.id === id);
+    if (i < 0) return;
+    overlays.splice(i, 1);
+    if (history.state?.ov === id && !backPending) { backPending = true; history.back(); }
+  };
+  window.addEventListener('popstate', (e) => {
+    if (backPending) {
+      backPending = false;
+      afterBack.splice(0).forEach((f) => f());
+      return;
+    }
+    const at = e.state?.ov || 0;
+    for (let i = overlays.length - 1; i >= 0; i--) {
+      if (overlays[i].id > at) overlays.splice(i, 1)[0].close();
+    }
+  });
+
+  /** Lets a sheet be dragged down to dismiss it. `canStart(e)` decides whether a touch may begin a drag. */
+  R.dragToDismiss = (el, onDismiss, canStart = () => true) => {
+    let y0 = null, x0 = 0, dy = 0, t0 = 0, active = false;
+    el.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1 || !canStart(e)) { y0 = null; return; }
+      y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; dy = 0; t0 = Date.now(); active = false;
+    }, { passive: true });
+    el.addEventListener('touchmove', (e) => {
+      if (y0 == null) return;
+      const ny = e.touches[0].clientY - y0, nx = e.touches[0].clientX - x0;
+      if (!active) {
+        if (Math.abs(nx) > Math.abs(ny) || ny < 8) { if (Math.abs(nx) > 10 || ny < -8) y0 = null; return; }
+        active = true;
+        el.classList.add('dragging');
+      }
+      dy = Math.max(0, ny);
+      el.style.transform = `translateY(${dy}px)`;
+      if (e.cancelable) e.preventDefault();
+    }, { passive: false });
+    el.addEventListener('touchend', () => {
+      if (!active) { y0 = null; return; }
+      el.classList.remove('dragging');
+      const fast = dy / Math.max(1, Date.now() - t0) > 0.6;
+      el.style.transform = '';
+      if (dy > Math.min(160, el.offsetHeight * 0.3) || (fast && dy > 40)) onDismiss();
+      y0 = null; active = false;
+    });
+  };
+
   const menuEl = $('#menu');
-  R.closeMenu = () => { menuEl.classList.add('hidden'); menuEl.innerHTML = ''; };
-  /** items: [{label, icon, action, disabled} | '-' | {search: placeholder, onInput}] */
-  R.menu = (anchor, items) => {
+  const scrim = $('#scrim');
+  let menuOverlay = 0;
+  R.closeMenu = () => {
+    if (menuEl.classList.contains('hidden')) return;
+    menuEl.classList.add('hidden');
     menuEl.innerHTML = '';
+    scrim.classList.add('hidden');
+    if (menuOverlay) { const id = menuOverlay; menuOverlay = 0; R.dropOverlay(id); }
+  };
+  /** items: [{label, icon, action, disabled} | '-' | {html} | {search: placeholder, onInput}] */
+  R.menu = (anchor, items) => {
+    const sheet = R.isMobile();
+    menuEl.innerHTML = sheet ? '<div class="sheet-handle"></div>' : '';
+    menuEl.classList.toggle('sheet', sheet);
     for (const it of items) {
       if (!it) continue;
-      if (it === '-') { menuEl.appendChild(document.createElement('hr')); continue; }
-      if (it.html) { menuEl.appendChild(R.h(`<div class="menu-head">${it.html}</div>`)); continue; }
+      if (it === '-') { if (menuEl.lastElementChild && menuEl.lastElementChild.tagName !== 'HR' && !menuEl.lastElementChild.classList.contains('sheet-handle')) menuEl.appendChild(document.createElement('hr')); continue; }
+      if (it.html) { if (it.html !== true) menuEl.appendChild(R.h(`<div class="menu-head">${it.html}</div>`)); continue; }
       if (it.search) {
         const box = R.h(`<div class="menu-search"><input placeholder="${esc(it.search)}"></div>`);
         box.querySelector('input').addEventListener('input', (e) => it.onInput(e.target.value));
         menuEl.appendChild(box);
-        setTimeout(() => box.querySelector('input').focus(), 0);
+        if (!sheet) setTimeout(() => box.querySelector('input').focus(), 0);
         continue;
       }
       const b = R.h(`<button ${it.disabled ? 'disabled' : ''}>${it.icon ? R.icon(it.icon) : ''}<span>${esc(it.label)}</span></button>`);
@@ -267,11 +342,18 @@
       });
       menuEl.appendChild(b);
     }
+    if (menuEl.lastElementChild?.tagName === 'HR') menuEl.lastElementChild.remove();
     menuEl.classList.remove('hidden');
+    menuEl.scrollTop = 0;
     menuEl._scroll = $('#main').scrollTop;
     // the click that opened the menu is still bubbling up to the document; don't let it close the menu again
     menuEl._opening = true;
     setTimeout(() => { menuEl._opening = false; }, 0);
+    if (sheet) {
+      scrim.classList.remove('hidden');
+      if (!menuOverlay) menuOverlay = R.pushOverlay(() => { menuOverlay = 0; R.closeMenu(); });
+      return;
+    }
     let x, y;
     if (anchor instanceof MouseEvent) { x = anchor.clientX; y = anchor.clientY; } else {
       const r = anchor.getBoundingClientRect();
@@ -281,9 +363,10 @@
     menuEl.style.left = Math.max(8, Math.min(x, innerWidth - mw - 8)) + 'px';
     menuEl.style.top = Math.max(8, y + mh > innerHeight - 8 ? y - mh : y) + 'px';
   };
+  R.dragToDismiss(menuEl, () => R.closeMenu(), () => menuEl.classList.contains('sheet') && menuEl.scrollTop <= 0);
   document.addEventListener('click', (e) => { if (!menuEl._opening && !menuEl.contains(e.target)) R.closeMenu(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { R.closeMenu(); R.closeModal(); } });
-  $('#main').addEventListener('scroll', () => { if (Math.abs($('#main').scrollTop - (menuEl._scroll ?? 0)) > 40) R.closeMenu(); }, { passive: true });
+  $('#main').addEventListener('scroll', () => { if (!menuEl.classList.contains('sheet') && Math.abs($('#main').scrollTop - (menuEl._scroll ?? 0)) > 40) R.closeMenu(); }, { passive: true });
 
   R.modal = (html, { wide = false, onClose } = {}) => {
     R.closeModal();
@@ -292,13 +375,17 @@
     back._onClose = onClose;
     $('#modal-root').appendChild(back);
     hydrateIcons(back);
+    if (R.isMobile()) back._ov = R.pushOverlay(() => { back._ov = 0; R.closeModal(); });
     const first = back.querySelector('input:not([type=checkbox]), textarea');
     if (first) setTimeout(() => first.focus(), 0);
     return back.querySelector('.modal');
   };
   R.closeModal = () => {
     const back = $('#modal-root .modal-back');
-    if (back) { back._onClose?.(); back.remove(); }
+    if (!back) return;
+    back.remove();
+    if (back._ov) R.dropOverlay(back._ov);
+    back._onClose?.();
   };
   R.prompt = (title, { value = '', label = '', placeholder = '', ok = 'Save', textarea = false } = {}) => new Promise((resolve) => {
     const m = R.modal(`<h2>${esc(title)}</h2><form><div class="field">${label ? `<label>${esc(label)}</label>` : ''}${textarea ? `<textarea placeholder="${esc(placeholder)}">${esc(value)}</textarea>` : `<input value="${esc(value)}" placeholder="${esc(placeholder)}">`}</div><div class="actions"><button type="button" class="btn" data-x>Cancel</button><button class="btn white">${esc(ok)}</button></div></form>`, { onClose: () => resolve(null) });
@@ -318,31 +405,109 @@
     m.querySelector('[data-ok]').onclick = () => { m.parentElement._onClose = null; R.closeModal(); resolve(true); };
   });
 
-  // header tint from artwork
-  R.tint = (url, el) => {
-    el.style.setProperty('--hdr', R.hashColor(url));
-    if (!url) return;
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => {
-      try {
-        const c = document.createElement('canvas');
-        c.width = c.height = 16;
-        const ctx = c.getContext('2d');
-        ctx.drawImage(img, 0, 0, 16, 16);
-        const d = ctx.getImageData(0, 0, 16, 16).data;
-        let r = 0, g = 0, b = 0, n = 0;
-        for (let i = 0; i < d.length; i += 4) {
-          const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]);
-          const w = 1 + (mx - mn) / 32; // favour saturated pixels
-          r += d[i] * w; g += d[i + 1] * w; b += d[i + 2] * w; n += w;
-        }
-        const k = 0.65;
-        el.style.setProperty('--hdr', `rgb(${Math.round((r / n) * k)}, ${Math.round((g / n) * k)}, ${Math.round((b / n) * k)})`);
-      } catch { /* tainted canvas */ }
-    };
-    img.src = R.img(url);
+  // ------------------------------------------------------------------ colour: artwork seeds and the M3 theme
+  // sRGB <-> OKLCH (Björn Ottosson's OKLab)
+  const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+  const unlin = (c) => Math.round(255 * Math.min(1, Math.max(0, c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055)));
+  const toOklab = (r, g, b) => {
+    r = lin(r); g = lin(g); b = lin(b);
+    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+    const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+    const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
   };
+  const oklchToRgb = (L, C, H) => {
+    const a = C * Math.cos((H * Math.PI) / 180), b = C * Math.sin((H * Math.PI) / 180);
+    const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3, m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3, s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+    return [unlin(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s), unlin(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s), unlin(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s)];
+  };
+  const hashHue = (s) => { let h = 0; for (const c of String(s || '')) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h) % 360; };
+
+  /** A generated cover for songs without artwork: a note on a gradient in a hue picked from the title. */
+  R.placeholderArt = (key) => {
+    const h = hashHue(key);
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs><linearGradient id="g" x2="1" y2="1"><stop offset="0" stop-color="oklch(0.55 0.12 ${h})"/><stop offset="1" stop-color="oklch(0.3 0.08 ${(h + 50) % 360})"/></linearGradient></defs><rect width="120" height="120" fill="url(#g)"/><path transform="translate(36 36) scale(2)" fill="rgba(255,255,255,.85)" d="${ICONS.music}"/></svg>`;
+    return 'data:image/svg+xml,' + encodeURIComponent(svg);
+  };
+  const artFor = (t) => (t ? (t.thumbnail ? R.img(t.thumbnail) : R.placeholderArt(t.title)) : '');
+
+  /** The dominant colour of a picture as { h, c } in OKLCH, weighted towards its most colourful pixels; null if unreadable. */
+  const seedCache = new Map();
+  R.artSeed = (url) => {
+    if (!url) return Promise.resolve(null);
+    if (seedCache.has(url)) return seedCache.get(url);
+    const p = new Promise((resolve) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        try {
+          const c = document.createElement('canvas');
+          c.width = c.height = 24;
+          const ctx = c.getContext('2d', { willReadFrequently: true });
+          ctx.drawImage(img, 0, 0, 24, 24);
+          const d = ctx.getImageData(0, 0, 24, 24).data;
+          let sa = 0, sb = 0, sc = 0, n = 0;
+          for (let i = 0; i < d.length; i += 4) {
+            const [L, a, b] = toOklab(d[i], d[i + 1], d[i + 2]);
+            const ch = Math.hypot(a, b);
+            if (L < 0.12 || L > 0.97) continue; // near-black and near-white say nothing about the hue
+            const w = ch * ch + 0.0004;
+            sa += a * w; sb += b * w; sc += ch * w; n += w;
+          }
+          if (!n) return resolve({ h: 0, c: 0 });
+          resolve({ h: ((Math.atan2(sb, sa) * 180) / Math.PI + 360) % 360, c: sc / n });
+        } catch { resolve(null); } // tainted canvas
+      };
+      img.onerror = () => resolve(null);
+      img.src = R.img(url);
+    });
+    seedCache.set(url, p);
+    if (seedCache.size > 300) seedCache.delete(seedCache.keys().next().value);
+    return p;
+  };
+
+  // the header colour is shared with the page (so the action bar under the header continues its gradient)
+  R.headerColor = (el, color) => {
+    el.style.setProperty('--hdr', color);
+    const share = () => el.parentElement?.style.setProperty('--hdr', color);
+    if (el.parentElement) share(); else requestAnimationFrame(share);
+  };
+  // page-header tint from artwork, as a tone of the picture's own hue
+  R.tint = (url, el) => {
+    const set = (h, c) => R.headerColor(el, `oklch(0.42 ${Math.min(0.13, c).toFixed(3)} ${h.toFixed(1)})`);
+    set(hashHue(url), 0.08);
+    R.artSeed(url).then((s) => { if (s) set(s.h, s.c * 1.2); });
+  };
+
+  // The whole app's colour scheme is generated from one seed (see app.css). By default it follows the artwork of the
+  // song that's playing, like Material You's dynamic colour.
+  const DEFAULT_SEED = { h: 152, c: 0.15 };
+  const rootStyle = document.documentElement.style;
+  const themeMeta = document.querySelector('meta[name=theme-color]');
+  R.theme = { dynamic: localStorage.getItem('resonance_theme') !== 'static' };
+  const applySeed = ({ h, c }) => {
+    c = c < 0.02 ? 0.012 : Math.min(0.17, Math.max(0.06, c * 1.35)); // greyscale art gives a near-neutral scheme
+    rootStyle.setProperty('--seed-h', h.toFixed(1));
+    rootStyle.setProperty('--seed-c', c.toFixed(3));
+    const [r, g, b] = oklchToRgb(0.105, Math.min(c, 0.014), h);
+    themeMeta?.setAttribute('content', `rgb(${r}, ${g}, ${b})`);
+  };
+  let seedFor = null;
+  R.theme.follow = (t) => {
+    const url = t?.thumbnail || null;
+    if (!R.theme.dynamic || !t) { seedFor = null; return applySeed(DEFAULT_SEED); }
+    if (!url) { seedFor = null; return applySeed({ h: hashHue(t.title), c: 0.1 }); } // matches the placeholder cover
+    if (seedFor === url) return;
+    seedFor = url;
+    R.artSeed(url).then((s) => { if (seedFor === url) applySeed(s || { h: hashHue(url), c: 0.1 }); });
+  };
+  R.theme.setDynamic = (on) => {
+    R.theme.dynamic = on;
+    localStorage.setItem('resonance_theme', on ? 'dynamic' : 'static');
+    seedFor = null;
+    R.theme.follow(R.player.current());
+  };
+  applySeed(DEFAULT_SEED);
 
   // ------------------------------------------------------------------ state
   R.state = { me: null, playlists: [], users: null };
@@ -378,7 +543,19 @@
   // ------------------------------------------------------------------ router
   const routes = [];
   R.route = (pattern, fn) => routes.push({ re: new RegExp('^' + pattern.replace(/:(\w+)/g, '(?<$1>[^/?]+)') + '(?:\\?(?<qs>.*))?$'), fn });
-  R.go = (hash) => { R._fresh = true; if (location.hash === hash) render(); else location.hash = hash; };
+  R.go = (hash) => {
+    // wait until a sheet that just closed has stepped back over its history entry
+    if (backPending) { afterBack.push(() => R.go(hash)); return; }
+    R._fresh = true;
+    if (location.hash === hash) return render();
+    // leaving from inside an overlay (e.g. "Go to artist" in the full-screen player): close it and take its entry
+    if (history.state?.ov) {
+      overlays.splice(0).reverse().forEach((o) => o.close());
+      location.replace(hash);
+      return;
+    }
+    location.hash = hash;
+  };
   document.addEventListener('click', (e) => { if (e.target.closest('a[href^="#"]')) R._fresh = true; }, true);
   const scrollPos = new Map();
   let lastHash = null;
@@ -397,7 +574,15 @@
     v.innerHTML = '<div class="loading"><div class="spinner"></div></div>';
     view.replaceChildren(v);
     $$('[data-nav]').forEach((a) => a.classList.toggle('active', hash.startsWith('#/' + a.dataset.nav)));
-    $$('#mobile-nav a').forEach((a) => a.classList.toggle('active', hash.startsWith(a.getAttribute('href'))));
+    const section = path.split(/[/?]/)[1] || 'home';
+    const root = ['home', 'search', 'library'].includes(section);
+    document.body.className = document.body.className.replace(/\broute-\S+/g, '').trim();
+    document.body.classList.add('route-' + section);
+    document.body.classList.toggle('root-page', root);
+    // on phones the bottom bar also stands for the pages reached from Your Library
+    const tab = root ? section : ['studio', 'blend', 'import', 'downloads', 'history', 'liked', 'saved', 'playlist'].includes(section) ? 'library' : null;
+    $$('#mobile-nav a').forEach((a) => a.classList.toggle('active', a.getAttribute('href') === '#/' + tab));
+    setAppTitle(section === 'home' ? greeting() : section === 'search' ? 'Search' : section === 'library' ? 'Your Library' : '');
     $$('.side-item').forEach((el) => el.classList.remove('active'));
     for (const r of routes) {
       const m = r.re.exec(path);
@@ -411,8 +596,10 @@
         console.error(err);
       }
       hydrateIcons(v);
+      if (!root) setAppTitle(v.querySelector('h1')?.textContent || '');
       const saved = scrollPos.get(hash);
       $('#main').scrollTop = saved && !fresh ? saved : 0;
+      onMainScroll();
       renderSidebar();
       R.player.markPlaying();
       return;
@@ -421,6 +608,22 @@
   }
   window.addEventListener('hashchange', render);
   R.render = render;
+
+  function greeting() {
+    const h = new Date().getHours();
+    return h < 5 ? 'Good evening' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+  }
+  function setAppTitle(text) { $('#m-title').textContent = text; }
+  // the app bar fills in once the page scrolls under it (and, on phones, shows the page's title)
+  const topbar = $('#topbar');
+  function onMainScroll() {
+    const y = $('#main').scrollTop;
+    const header = $('#view .page-header');
+    const limit = header && document.body.classList.contains('root-page') === false ? header.offsetHeight - 80 : 8;
+    topbar.classList.toggle('scrolled', y > Math.max(8, limit));
+  }
+  $('#main').addEventListener('scroll', onMainScroll, { passive: true });
+  $('#m-back').onclick = () => (history.length > 1 ? history.back() : R.go('#/home'));
 
   // ------------------------------------------------------------------ cards & shelves
   R.cardHref = (c) => {
@@ -684,7 +887,9 @@
     const artistHref = firstArtist ? (firstArtist.itemId ? '#/artist/' + R.normId(firstArtist.itemId) : firstArtist.id ? '#/artist/' + encodeURIComponent(firstArtist.id) : '#/artist/name:' + encodeURIComponent(firstArtist.name)) : null;
     const al = t.album;
     const albumHref = al ? (al.itemId ? '#/album/' + R.normId(al.itemId) : al.id ? '#/album/' + encodeURIComponent(al.id) : null) : null;
+    const head = R.isMobile() ? [{ html: `<img class="cover" src="${esc(R.img(t.thumbnail))}" alt=""><div class="grow" style="min-width:0"><div class="t">${esc(t.title)}</div><div class="s">${esc(R.artistNames(t))}</div></div>` }, '-'] : [];
     const items = [
+      ...head,
       { label: 'Add to playlist', icon: 'playlistAdd', action: (e) => R.addToPlaylist(anchor instanceof Event ? e : anchor, [t]), keepOpen: true },
       opts.playlist?.canEdit && t.itemId ? { label: 'Remove from this playlist', icon: 'trash', action: async () => {
         await R.api(`Playlists/${opts.playlist.id}/Remove`, { body: { itemIds: [t.itemId] } });
@@ -987,16 +1192,18 @@
   };
 
   function updateButtons() {
-    $('#btn-shuffle').classList.toggle('on', P.shuffle);
-    const rb = $('#btn-repeat');
-    rb.classList.toggle('on', P.repeat !== 'off');
-    R.setIcon(rb, P.repeat === 'one' ? 'repeatOne' : 'repeat');
+    for (const id of ['#btn-shuffle', '#fp-shuffle']) $(id).classList.toggle('on', P.shuffle);
+    for (const id of ['#btn-repeat', '#fp-repeat']) {
+      const rb = $(id);
+      rb.classList.toggle('on', P.repeat !== 'off');
+      R.setIcon(rb, P.repeat === 'one' ? 'repeatOne' : 'repeat');
+    }
     $('#radio-badge').classList.toggle('hidden', !P.radio);
   }
 
   function showNowPlaying() {
     const t = cur();
-    $('#np-art').src = t ? R.img(t.thumbnail) : '';
+    $('#np-art').src = artFor(t);
     $('#np-title').textContent = t?.title || '';
     $('#np-artist').innerHTML = t ? (t.artists || []).map((a) => {
       const href = a.itemId ? '#/artist/' + R.normId(a.itemId) : a.id ? '#/artist/' + encodeURIComponent(a.id) : '#/artist/name:' + encodeURIComponent(a.name);
@@ -1004,6 +1211,12 @@
     }).join(', ') : '';
     P.syncLike(t);
     document.title = t ? `${t.title} • ${R.artistNames(t)}` : 'Resonance';
+    document.body.classList.toggle('no-track', !t);
+    $('#fp-art').src = artFor(t);
+    $('#fp-title').textContent = t?.title || '';
+    $('#fp-artist').textContent = t ? R.artistNames(t) : '';
+    $('#fp-ctx').textContent = P.context?.title || (P.radio ? 'Radio' : 'Your queue');
+    R.theme.follow(t);
     P.markPlaying();
     if ('mediaSession' in navigator && t) {
       navigator.mediaSession.metadata = new MediaMetadata({
@@ -1019,9 +1232,10 @@
     const c = cur();
     if (!c) return;
     if (t && t !== c && R.sameTrack(t, c)) c.liked = t.liked;
-    const btn = $('#np-like');
-    btn.classList.toggle('liked', !!c.liked);
-    R.setIcon(btn, c.liked ? 'heartFill' : 'heart');
+    for (const btn of [$('#np-like'), $('#fp-like')]) {
+      btn.classList.toggle('liked', !!c.liked);
+      R.setIcon(btn, c.liked ? 'heartFill' : 'heart');
+    }
   };
 
   P.markPlaying = () => {
@@ -1040,23 +1254,92 @@
     R.setIcon($('#btn-mute'), audio.muted || audio.volume === 0 ? 'volumeOff' : 'volume');
   }
 
+  // ------------------------------------------------------------------ wavy progress (M3 Expressive)
+  // The played part of the seek bar is a sine wave that travels while music plays and flattens when paused.
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const waves = [];
+  function makeWave(wrap) {
+    const svg = wrap.querySelector('svg');
+    const input = wrap.querySelector('input');
+    const NS = 'http://www.w3.org/2000/svg';
+    const rest = document.createElementNS(NS, 'path'), played = document.createElementNS(NS, 'path'), knob = document.createElementNS(NS, 'rect');
+    rest.setAttribute('class', 'rest'); played.setAttribute('class', 'played'); knob.setAttribute('class', 'knob');
+    knob.setAttribute('rx', '2');
+    svg.append(rest, played, knob);
+    const big = wrap.classList.contains('big');
+    const w = { amp: 0, phase: 0 };
+    /** Redraws; `dt` (ms) advances the animation. Returns whether the wave is still settling. */
+    w.draw = (dt = 0) => {
+      const width = wrap.clientWidth, h = wrap.clientHeight;
+      if (!width) return false;
+      const target = audio.paused || input.matches(':active') ? 0 : big ? 4 : 3;
+      w.amp += (target - w.amp) * Math.min(1, dt / 140);
+      if (Math.abs(target - w.amp) < 0.02) w.amp = target;
+      if (!reduceMotion.matches) w.phase = (w.phase + dt * 0.0045) % (Math.PI * 2);
+      const len = big ? 40 : 32, cy = h / 2, gap = 6, x = (input.value / input.max) * width;
+      const end = x - gap;
+      if (end > 3) {
+        const y = (xi) => (cy + w.amp * Math.sin((xi / len) * Math.PI * 2 - w.phase)).toFixed(2);
+        let d = `M3 ${y(3)}`;
+        for (let xi = 5; xi <= end; xi += 2) d += `L${xi} ${y(xi)}`;
+        played.setAttribute('d', d);
+      } else played.setAttribute('d', '');
+      rest.setAttribute('d', x + gap < width - 3 ? `M${(x + gap).toFixed(1)} ${cy}L${width - 3} ${cy}` : '');
+      const kh = big ? 22 : 16;
+      knob.setAttribute('x', (Math.min(width - 4, Math.max(0, x - 2))).toFixed(1));
+      knob.setAttribute('y', cy - kh / 2);
+      knob.setAttribute('width', 4);
+      knob.setAttribute('height', kh);
+      return w.amp !== target;
+    };
+    waves.push(w);
+    return w;
+  }
+  let waveRaf = 0, waveTs = 0;
+  function waveTick(ts) {
+    const dt = waveTs ? Math.min(64, ts - waveTs) : 16;
+    waveTs = ts;
+    let settling = false;
+    for (const w of waves) if (w.draw(dt)) settling = true;
+    if (!audio.paused || settling) waveRaf = requestAnimationFrame(waveTick);
+    else { waveRaf = 0; waveTs = 0; }
+  }
+  function wavesKick() { if (!waveRaf) waveRaf = requestAnimationFrame(waveTick); }
+  addEventListener('resize', () => waves.forEach((w) => w.draw()));
+  const seekers = [
+    { input: $('#seek'), cur: $('#time-cur'), wave: makeWave($('#seek-wavy')) },
+    { input: $('#fp-seek'), cur: $('#fp-cur'), wave: makeWave($('#fp-seek-wavy')) },
+  ];
+
   // audio events
-  audio.addEventListener('play', () => { R.setIcon($('#btn-play'), 'pause'); if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing'; });
-  audio.addEventListener('pause', () => { R.setIcon($('#btn-play'), 'play'); if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused'; save(); });
+  function syncPlaying() {
+    const playing = !audio.paused;
+    document.body.classList.toggle('is-playing', playing);
+    for (const id of ['#btn-play', '#fp-play']) {
+      R.setIcon($(id), playing ? 'pause' : 'play');
+      $(id).title = playing ? 'Pause' : 'Play';
+    }
+    if ('mediaSession' in navigator) navigator.mediaSession.playbackState = playing ? 'playing' : 'paused';
+    wavesKick();
+  }
+  audio.addEventListener('play', syncPlaying);
+  audio.addEventListener('pause', () => { syncPlaying(); save(); });
   audio.addEventListener('ended', () => { P.ended = true; P.next(true); });
-  let seeking = false;
   audio.addEventListener('timeupdate', () => {
     const t = audio.currentTime;
     if (!audio.paused && t > P.lastTime && t - P.lastTime < 2) P.listened += t - P.lastTime;
     P.lastTime = t;
     const d = audio.duration || cur()?.duration || 0;
-    if (!seeking) {
-      const s = $('#seek');
-      s.value = d ? Math.round((t / d) * 1000) : 0;
-      s.style.setProperty('--p', (s.value / 10) + '%');
+    const frac = d ? Math.min(1, t / d) : 0;
+    for (const sk of seekers) {
+      if (sk.dragging) continue;
+      sk.input.value = Math.round(frac * 1000);
+      sk.input.style.setProperty('--p', frac * 100 + '%');
+      sk.cur.textContent = R.fmt(t);
+      sk.wave?.draw();
     }
-    $('#time-cur').textContent = R.fmt(t);
-    $('#time-total').textContent = R.fmt(d);
+    $('#time-total').textContent = $('#fp-total').textContent = R.fmt(d);
+    $('#mini-progress').style.width = frac * 100 + '%';
     if (R.onTime) R.onTime(t);
     if ('mediaSession' in navigator && d && isFinite(d)) {
       try { navigator.mediaSession.setPositionState({ duration: d, position: Math.min(t, d), playbackRate: 1 }); } catch { /* ignore */ }
@@ -1092,24 +1375,89 @@
   $('#np-like').onclick = () => cur() && R.toggleLike(cur(), $('#np-like'));
   $('#np-title').onclick = () => {
     const t = cur();
-    if (!t) return;
+    if (!t || R.isMobile()) return;
     const al = t.album;
     if (al?.itemId) R.go('#/album/' + R.normId(al.itemId));
     else if (al?.id) R.go('#/album/' + encodeURIComponent(al.id));
   };
-  $('#np-art').onclick = () => R.openRight('lyrics');
-  const seek = $('#seek');
-  seek.addEventListener('input', () => {
-    seeking = true;
-    seek.style.setProperty('--p', (seek.value / 10) + '%');
-    const d = audio.duration || cur()?.duration || 0;
-    $('#time-cur').textContent = R.fmt((seek.value / 1000) * d);
+  $('#np-art').onclick = () => { if (!R.isMobile()) R.openRight('lyrics'); };
+
+  // ------------------------------------------------------------------ full-screen player (phones)
+  const fp = $('#fullplayer');
+  let fpOverlay = 0;
+  R.openFull = () => {
+    if (!cur() || fp.classList.contains('open')) return;
+    fp.classList.add('open');
+    fp.setAttribute('aria-hidden', 'false');
+    fpOverlay = R.pushOverlay(() => { fpOverlay = 0; R.closeFull(); });
+    requestAnimationFrame(() => waves.forEach((w) => w.draw()));
+  };
+  R.closeFull = () => {
+    if (!fp.classList.contains('open')) return;
+    fp.classList.remove('open');
+    fp.setAttribute('aria-hidden', 'true');
+    if (fpOverlay) { const id = fpOverlay; fpOverlay = 0; R.dropOverlay(id); }
+  };
+  $('#fp-close').onclick = () => R.closeFull();
+  $('#fp-play').onclick = () => P.toggle();
+  $('#fp-next').onclick = () => P.next(false);
+  $('#fp-prev').onclick = () => P.prev();
+  $('#fp-shuffle').onclick = () => P.toggleShuffle();
+  $('#fp-repeat').onclick = () => P.cycleRepeat();
+  $('#fp-like').onclick = () => cur() && R.toggleLike(cur(), $('#fp-like'));
+  $('#fp-more').onclick = (e) => cur() && R.trackMenu(e.currentTarget, cur());
+  $('#fp-lyrics').onclick = () => R.openRight('lyrics');
+  $('#fp-queue').onclick = () => R.openRight('queue');
+  $('#fp-related').onclick = () => R.openRight('related');
+  R.dragToDismiss(fp, () => R.closeFull(), (e) => !e.target.closest('.fp-seek, .fp-controls, .fp-actions, button'));
+  // swipe the artwork sideways to change song
+  swipeToSkip($('.fp-art-wrap'));
+
+  // the mini player: tap opens the full player, swipe sideways skips
+  $('#player').addEventListener('click', (e) => {
+    if (!R.isMobile() || e.target.closest('button') || $('#player')._swiped) return;
+    R.openFull();
   });
-  seek.addEventListener('change', () => {
-    const d = audio.duration || cur()?.duration || 0;
-    if (d) audio.currentTime = (seek.value / 1000) * d;
-    seeking = false;
-  });
+  swipeToSkip($('#player .np'), $('#player'));
+  function swipeToSkip(el, flagEl = el) {
+    let x0 = null, y0 = 0;
+    el.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; flagEl._swiped = false; }, { passive: true });
+    el.addEventListener('touchmove', (e) => {
+      if (x0 == null) return;
+      const dx = e.touches[0].clientX - x0;
+      if (Math.abs(e.touches[0].clientY - y0) > Math.abs(dx)) { x0 = null; el.style.transform = ''; return; }
+      el.style.transition = 'none';
+      el.style.transform = `translateX(${dx * 0.6}px)`;
+      el.style.opacity = String(1 - Math.min(0.6, Math.abs(dx) / 400));
+    }, { passive: true });
+    el.addEventListener('touchend', (e) => {
+      if (x0 == null) return;
+      const dx = e.changedTouches[0].clientX - x0;
+      x0 = null;
+      el.style.transition = '';
+      el.style.transform = '';
+      el.style.opacity = '';
+      if (Math.abs(dx) < 60) return;
+      flagEl._swiped = true;
+      setTimeout(() => { flagEl._swiped = false; }, 350);
+      if (dx < 0) P.next(false); else P.prev();
+    });
+  }
+  for (const sk of seekers) {
+    const { input } = sk;
+    input.addEventListener('input', () => {
+      sk.dragging = true;
+      input.style.setProperty('--p', (input.value / 10) + '%');
+      const d = audio.duration || cur()?.duration || 0;
+      sk.cur.textContent = R.fmt((input.value / 1000) * d);
+      sk.wave?.draw();
+    });
+    input.addEventListener('change', () => {
+      const d = audio.duration || cur()?.duration || 0;
+      if (d) audio.currentTime = (input.value / 1000) * d;
+      sk.dragging = false;
+    });
+  }
   $('#volume').addEventListener('input', (e) => { audio.volume = e.target.value / 100; audio.muted = false; updateVolume(); });
   $('#btn-mute').onclick = () => { audio.muted = !audio.muted; updateVolume(); save(); };
   $('#btn-queue').onclick = () => R.toggleRight('queue');
@@ -1140,9 +1488,11 @@
 
   // ------------------------------------------------------------------ right panel: queue / lyrics / related
   R.rightTab = null;
+  let rightOverlay = 0;
   R.openRight = (tab) => {
     R.rightTab = tab;
     $('#rightbar').classList.remove('hidden');
+    if (R.isMobile() && !rightOverlay) rightOverlay = R.pushOverlay(() => { rightOverlay = 0; R.closeRight(); });
     $$('.right-tabs [data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
     $('#btn-queue').classList.toggle('on', tab === 'queue');
     $('#btn-lyrics').classList.toggle('on', tab === 'lyrics');
@@ -1155,6 +1505,7 @@
     $('#rightbar').classList.add('hidden');
     $('#btn-queue').classList.remove('on');
     $('#btn-lyrics').classList.remove('on');
+    if (rightOverlay) { const id = rightOverlay; rightOverlay = 0; R.dropOverlay(id); }
   };
   $$('.right-tabs [data-tab]').forEach((b) => { b.onclick = () => R.openRight(b.dataset.tab); });
   $('#right-close').onclick = () => R.closeRight();
@@ -1316,7 +1667,7 @@
   });
 
   // ------------------------------------------------------------------ misc chrome
-  $('#new-playlist').onclick = async () => {
+  const createPlaylist = async () => {
     const name = await R.prompt('Create playlist', { value: `My Playlist #${R.state.playlists.length + 1}`, label: 'Name' });
     if (!name) return;
     try {
@@ -1325,9 +1676,23 @@
       R.go('#/playlist/' + p.id);
     } catch (e) { R.fail(e); }
   };
+  $('#new-playlist').onclick = createPlaylist;
+  $('#m-create').onclick = (e) => R.menu(e.currentTarget, [
+    { label: 'Playlist', icon: 'playlistAdd', action: createPlaylist },
+    { label: 'Mix studio', icon: 'mix', action: () => R.go('#/studio') },
+    { label: 'Blend with a friend', icon: 'blend', action: () => R.go('#/blend') },
+    { label: 'Import playlists', icon: 'import', action: () => R.go('#/import') },
+  ]);
   $('#user-btn').onclick = (e) => R.menu(e.currentTarget, [
     { html: `${R.avatar(R.state.me, 40)}<div class="grow"><div class="t">${esc(R.state.me.name)}</div><div class="s">${R.state.me.isAdmin ? 'Administrator' : 'Signed in'}</div></div>` },
     '-',
+    ...(R.isMobile() ? [
+      { label: 'Explore', icon: 'explore', action: () => R.go('#/explore') },
+      { label: 'Recently played', icon: 'history', action: () => R.go('#/history') },
+      R.state.me.canDownload || R.state.me.isAdmin ? { label: 'Downloads', icon: 'download', action: () => R.go('#/downloads') } : null,
+      '-',
+    ] : []),
+    { label: R.theme.dynamic ? 'Colours: from artwork' : 'Colours: Resonance green', icon: 'palette', action: () => { R.theme.setDynamic(!R.theme.dynamic); R.toast(R.theme.dynamic ? 'Colours now follow the artwork' : 'Colours fixed to Resonance green'); } },
     { label: 'Your Jellyfin profile', icon: 'person', action: () => { window.open(R.server + '/web/#/userprofile?userId=' + encodeURIComponent(R.normId(R.state.me.id)), '_blank', 'noopener'); } },
     { label: 'Open Jellyfin', icon: 'export', action: () => { location.href = R.server + '/web/'; } },
     R.state.me?.isAdmin ? { label: 'Resonance settings', icon: 'edit', action: () => { location.href = R.server + '/web/#/configurationpage?name=Resonance'; } } : null,
@@ -1359,6 +1724,10 @@
   }
 
   hydrateIcons();
-  document.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.classList.add('broken'); }, true);
+  document.addEventListener('error', (e) => {
+    if (e.target.tagName !== 'IMG') return;
+    if ((e.target.id === 'np-art' || e.target.id === 'fp-art') && cur()) { e.target.src = R.placeholderArt(cur().title); return; }
+    e.target.classList.add('broken');
+  }, true);
   R.start = start;
 })();

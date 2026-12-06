@@ -27,6 +27,13 @@ Resonance turns a Jellyfin server into a Spotify-style music service for everyon
 
   Every song is matched against your own library first and streams otherwise. You can review the matches and fix them before the playlist is created.
 - **Lyrics.** Time-synced lyrics come from local `.lrc` files, LRCLIB or YouTube Music.
+- **Looks and feels like a music app.** A Spotify-style layout in a Material 3 Expressive theme. Its colours follow the artwork of the song that's playing; you can turn that off in the account menu. On phones it works like a native app:
+  - bottom navigation and a floating mini player (tap it for the full-screen player, swipe it to skip)
+  - bottom sheets for menus
+  - the Back button or gesture closes sheets and the player
+  - "Add to Home screen" runs it full screen
+
+  No web fonts or other outside assets are loaded.
 
 ## Privacy
 
