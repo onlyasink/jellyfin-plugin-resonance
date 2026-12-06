@@ -10,7 +10,9 @@ using Jellyfin.Plugin.Resonance.Models;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Playlists;
+using MediaBrowser.Controller.Providers;
 using MediaBrowser.Model.Entities;
+using MediaBrowser.Model.IO;
 using MediaBrowser.Model.Playlists;
 using Microsoft.Extensions.Logging;
 using AudioItem = MediaBrowser.Controller.Entities.Audio.Audio;
@@ -74,6 +76,8 @@ public sealed class PlaylistService
     private readonly StreamingLibraryService _streaming;
     private readonly RadioService _radio;
     private readonly ILogger<PlaylistService> _logger;
+    private readonly IProviderManager _providerManager;
+    private readonly IFileSystem _fileSystem;
 
     /// <summary>Initializes a new instance of the <see cref="PlaylistService"/> class.</summary>
     /// <param name="playlistManager">Playlist manager.</param>
@@ -83,8 +87,12 @@ public sealed class PlaylistService
     /// <param name="streaming">Streaming library.</param>
     /// <param name="radio">Radio service (for "discovery" tracks in mixes).</param>
     /// <param name="logger">Logger.</param>
-    public PlaylistService(IPlaylistManager playlistManager, ILibraryManager libraryManager, IUserManager userManager, LocalLibraryService local, StreamingLibraryService streaming, RadioService radio, ILogger<PlaylistService> logger)
+    /// <param name="providerManager">Provider manager (saves cover images).</param>
+    /// <param name="fileSystem">File system.</param>
+    public PlaylistService(IPlaylistManager playlistManager, ILibraryManager libraryManager, IUserManager userManager, LocalLibraryService local, StreamingLibraryService streaming, RadioService radio, ILogger<PlaylistService> logger, IProviderManager providerManager, IFileSystem fileSystem)
     {
+        _providerManager = providerManager;
+        _fileSystem = fileSystem;
         _playlistManager = playlistManager;
         _libraryManager = libraryManager;
         _userManager = userManager;
@@ -136,7 +144,8 @@ public sealed class PlaylistService
         Source = "local",
         Title = p.Name,
         Description = p.Overview,
-        Thumbnail = p.HasImage(ImageType.Primary) ? LocalLibraryService.ImageUrl(p.Id) : null,
+        Thumbnail = LocalLibraryService.VersionedImageUrl(p),
+        CustomImage = HasCustomImage(p),
         TrackCount = p.LinkedChildren.Length,
         OwnerId = p.OwnerUserId,
         Author = _userManager.GetUserById(p.OwnerUserId)?.Username,
@@ -272,6 +281,59 @@ public sealed class PlaylistService
             p.Overview = description;
             await _libraryManager.UpdateItemAsync(p, p.GetParent(), ItemUpdateType.MetadataEdit, ct).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>
+    /// Whether the playlist's cover was set by someone, as opposed to the collage Jellyfin generates from its songs.
+    /// Generated covers live in the item's internal metadata folder; chosen ones are saved next to the playlist.
+    /// </summary>
+    private bool HasCustomImage(Playlist p)
+    {
+        var img = p.GetImageInfo(ImageType.Primary, 0);
+        return img is { IsLocalFile: true } && !string.IsNullOrEmpty(img.Path) && !_fileSystem.ContainsSubPath(p.GetInternalMetadataPath(), img.Path);
+    }
+
+    /// <summary>Sets a playlist's cover picture.</summary>
+    /// <param name="user">User (must be able to edit the playlist).</param>
+    /// <param name="playlistId">Playlist.</param>
+    /// <param name="image">Image data.</param>
+    /// <param name="mimeType">image/jpeg, image/png or image/webp.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task.</returns>
+    public async Task SetImageAsync(User user, Guid playlistId, Stream image, string mimeType, CancellationToken ct)
+    {
+        var p = GetEditable(user, playlistId);
+
+        // A generated collage sits in the internal metadata folder; drop it so the chosen picture replaces it
+        // instead of the two competing.
+        if (p.HasImage(ImageType.Primary) && !HasCustomImage(p))
+        {
+            await p.DeleteImageAsync(ImageType.Primary, 0).ConfigureAwait(false);
+        }
+
+        // Jellyfin saves playlist images next to the playlist file, where its collage generator leaves them alone
+        await _providerManager.SaveImage(p, image, mimeType, ImageType.Primary, null, ct).ConfigureAwait(false);
+        await p.UpdateToRepositoryAsync(ItemUpdateType.ImageUpdate, ct).ConfigureAwait(false);
+        _logger.LogInformation("{User} set a new cover for playlist {Playlist}", user.Username, p.Name);
+    }
+
+    /// <summary>Removes a chosen cover, so the playlist goes back to a collage of its songs.</summary>
+    /// <param name="user">User (must be able to edit the playlist).</param>
+    /// <param name="playlistId">Playlist.</param>
+    /// <returns>A task.</returns>
+    public async Task RemoveImageAsync(User user, Guid playlistId)
+    {
+        var p = GetEditable(user, playlistId);
+        if (!HasCustomImage(p))
+        {
+            return;
+        }
+
+        await p.DeleteImageAsync(ImageType.Primary, 0).ConfigureAwait(false);
+        _providerManager.QueueRefresh(
+            p.Id,
+            new MetadataRefreshOptions(new DirectoryService(_fileSystem)) { ImageRefreshMode = MetadataRefreshMode.FullRefresh },
+            RefreshPriority.High);
     }
 
     /// <summary>Deletes a playlist (owner only).</summary>

@@ -81,6 +81,8 @@ public sealed class DuplicateBody
 [Authorize]
 public sealed class PlaylistsController : ResonanceControllerBase
 {
+    private const int MaxImageBytes = 10 * 1024 * 1024;
+
     private readonly PlaylistService _playlists;
     private readonly StreamingLibraryService _streaming;
     private readonly RecommendationService _recs;
@@ -197,6 +199,53 @@ public sealed class PlaylistsController : ResonanceControllerBase
     public async Task<IActionResult> Update([FromRoute] Guid id, [FromBody] UpdatePlaylistBody body, CancellationToken ct)
     {
         await _playlists.UpdateAsync(CurrentUser, id, body.Name, body.Description, ct).ConfigureAwait(false);
+        return NoContent();
+    }
+
+    /// <summary>Sets the playlist's cover. The body is the picture itself (JPEG, PNG or WebP, up to 10 MB).</summary>
+    /// <param name="id">Playlist id.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The updated playlist summary.</returns>
+    [HttpPost("Playlists/{id:guid}/Image")]
+    [RequestSizeLimit(MaxImageBytes + 1024)]
+    public async Task<IActionResult> SetImage([FromRoute] Guid id, CancellationToken ct)
+    {
+        var type = (Request.ContentType ?? string.Empty).Split(';')[0].Trim().ToLowerInvariant();
+        if (type is not ("image/jpeg" or "image/png" or "image/webp"))
+        {
+            return BadRequest(new { error = "Choose a JPEG, PNG or WebP picture" });
+        }
+
+        using var data = new MemoryStream();
+        var buffer = new byte[81920];
+        int read;
+        while ((read = await Request.Body.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
+        {
+            if (data.Length + read > MaxImageBytes)
+            {
+                return BadRequest(new { error = "That picture is too large (10 MB at most)" });
+            }
+
+            data.Write(buffer, 0, read);
+        }
+
+        if (data.Length == 0)
+        {
+            return BadRequest(new { error = "No picture was sent" });
+        }
+
+        data.Position = 0;
+        await _playlists.SetImageAsync(CurrentUser, id, data, type, ct).ConfigureAwait(false);
+        return Ok(_playlists.List(CurrentUser).FirstOrDefault(p => p.Id == id.ToString("N")));
+    }
+
+    /// <summary>Removes the playlist's chosen cover (it goes back to a collage of its songs).</summary>
+    /// <param name="id">Playlist id.</param>
+    /// <returns>No content.</returns>
+    [HttpDelete("Playlists/{id:guid}/Image")]
+    public async Task<IActionResult> RemoveImage([FromRoute] Guid id)
+    {
+        await _playlists.RemoveImageAsync(CurrentUser, id).ConfigureAwait(false);
         return NoContent();
     }
 

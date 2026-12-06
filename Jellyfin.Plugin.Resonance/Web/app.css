@@ -282,6 +282,21 @@ input[type=range]::-moz-range-thumb { width: 4px; height: 18px; border: 0; borde
 .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .grow { flex: 1; min-width: 0; }
 
+/* ---------- playlist details dialog */
+.edit-pl { display: grid; grid-template-columns: 180px 1fr; gap: 0 20px; }
+.edit-pl .actions { grid-column: 1 / -1; }
+.edit-cover { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.cover-pick { position: relative; width: 180px; height: 180px; border-radius: var(--r-lgi); overflow: hidden; background: var(--surface-highest); box-shadow: 0 8px 24px rgba(0,0,0,.35); transition: border-radius var(--dur) var(--spring); }
+.cover-pick:hover, .cover-pick:focus-visible { border-radius: var(--r-xl); }
+.cover-pick img, .cover-pick .ph { width: 100%; height: 100%; object-fit: cover; display: flex; }
+.cover-pick .ph .ic { width: 56px; height: 56px; }
+.cover-hover { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: rgba(0,0,0,.6); color: #fff; font-weight: 700; font-size: 14px; opacity: 0; transition: opacity var(--dur-fast); }
+.cover-hover .ic { width: 40px; height: 40px; }
+.cover-pick:hover .cover-hover, .cover-pick:focus-visible .cover-hover { opacity: 1; }
+.cover-remove { border-color: var(--outline-variant); }
+.page-header .cover.editable { cursor: pointer; transition: filter var(--dur-fast), border-radius var(--dur) var(--spring); }
+.page-header .cover.editable:hover { filter: brightness(.75); border-radius: var(--r-xli); }
+
 /* ---------- page headers */
 .page-header {
   display: flex; align-items: flex-end; gap: 28px; padding: 72px 28px 28px; margin: -72px -24px 0;
@@ -711,4 +726,9 @@ body.is-playing .tr.playing:not(:hover) .num::after { animation: eq 0.9s ease-in
   .modal { width: 100%; max-width: none; border-radius: var(--r-xl) var(--r-xl) 0 0; padding: 24px 20px calc(var(--safe-b) + 20px); max-height: 92dvh; animation: sheet-up var(--dur) var(--spring); }
   .modal.wide { width: 100%; }
   .modal .actions .btn { flex: 1; height: 48px; }
+  .edit-pl { grid-template-columns: 1fr; }
+  .edit-cover { margin-bottom: 16px; }
+  .cover-pick { width: 160px; height: 160px; }
+  .cover-hover { opacity: 1; background: linear-gradient(transparent 55%, rgba(0,0,0,.65)); justify-content: flex-end; padding-bottom: 12px; }
+  .cover-hover .ic { display: none; }
 }

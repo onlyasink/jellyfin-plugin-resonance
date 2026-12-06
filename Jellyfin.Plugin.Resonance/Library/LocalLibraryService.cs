@@ -103,6 +103,15 @@ public sealed class LocalLibraryService : IDisposable
     /// <returns>URL relative to the server root.</returns>
     public static string ImageUrl(Guid id) => "Items/" + id.ToString("N") + "/Images/Primary?maxHeight=544&quality=90";
 
+    /// <summary>Image URL that changes whenever the item's primary image changes, so browsers don't keep a stale copy.</summary>
+    /// <param name="item">Item.</param>
+    /// <returns>Relative URL, or null when the item has no primary image.</returns>
+    public static string? VersionedImageUrl(BaseItem item)
+    {
+        var info = item.GetImageInfo(MediaBrowser.Model.Entities.ImageType.Primary, 0);
+        return info is null ? null : ImageUrl(item.Id) + "&tag=" + info.DateModified.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    }
+
     /// <summary>Converts many audio items, attaching per-user favourite state.</summary>
     /// <param name="items">Items.</param>
     /// <param name="user">User (optional).</param>
@@ -155,7 +164,7 @@ public sealed class LocalLibraryService : IDisposable
         Id = p.Id.ToString("N"),
         Title = p.Name,
         Subtitle = "Playlist",
-        Thumbnail = p.HasImage(MediaBrowser.Model.Entities.ImageType.Primary) ? ImageUrl(p.Id) : null,
+        Thumbnail = VersionedImageUrl(p),
     };
 
     // ============================================================ queries

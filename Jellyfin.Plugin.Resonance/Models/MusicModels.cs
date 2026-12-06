@@ -213,6 +213,9 @@ public sealed class PlaylistInfo
     /// <summary>Gets or sets a value indicating whether the current user can edit (local playlists).</summary>
     public bool? CanEdit { get; set; }
 
+    /// <summary>Gets or sets a value indicating whether the cover was chosen by a user rather than generated from the songs.</summary>
+    public bool? CustomImage { get; set; }
+
     /// <summary>Gets or sets a value indicating whether the playlist is public on this server.</summary>
     public bool? IsPublic { get; set; }
 

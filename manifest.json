@@ -3,6 +3,14 @@
     "guid": "65373438-9a04-41f9-9ee3-7289005afc01",
     "versions": [
       {
+        "version": "1.2.0.0",
+        "changelog": "Playlist covers: choose a photo for a playlist in Edit details (or click its cover). Photos are cropped square; Remove photo goes back to the automatic collage.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/onlyasink/jellyfin-plugin-resonance/main/releases/resonance_1.2.0.0.zip",
+        "checksum": "44743d3e55e31323ae9be2403a377043",
+        "timestamp": "2026-12-06T12:14:55Z"
+      },
+      {
         "version": "1.1.1.0",
         "changelog": "Mini player: the like button sits next to play, and the bottom bar no longer shows the page through it. The now-playing bar only appears once a song has been played. The queue panel no longer spills off the screen. Rows of albums, artists and playlists have buttons to scroll through them.",
         "targetAbi": "12.4.0.0",

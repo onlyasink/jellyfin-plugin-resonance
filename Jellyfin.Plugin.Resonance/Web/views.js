@@ -365,18 +365,81 @@
     };
   }
 
-  async function editModal(pl) {
-    const m = R.modal(`<h2>Edit details</h2><form><div class="field"><label>Name</label><input name="n" value="${esc(pl.title)}" required></div><div class="field"><label>Description</label><textarea name="d" style="font-family:inherit;min-height:90px" placeholder="Add an optional description">${esc(pl.description || '')}</textarea></div><div class="actions"><button type="button" class="btn" data-x>Cancel</button><button class="btn white">Save</button></div></form>`);
+  /** Crops a picture to a centred square and scales it to at most 1000px, as a JPEG. */
+  function squareJpeg(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const side = Math.min(img.naturalWidth, img.naturalHeight);
+        const out = Math.min(1000, side);
+        const c = document.createElement('canvas');
+        c.width = c.height = out;
+        c.getContext('2d').drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, out, out);
+        URL.revokeObjectURL(url);
+        c.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not read that picture'))), 'image/jpeg', 0.9);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("That file isn't a picture this browser can read")); };
+      img.src = url;
+    });
+  }
+
+  async function editModal(pl, { pickNow = false } = {}) {
+    const fallback = pl.tracks?.find((t) => t.thumbnail)?.thumbnail;
+    const current = pl.thumbnail || fallback;
+    const m = R.modal(`<h2>Edit details</h2><form class="edit-pl">
+      <div class="edit-cover">
+        <button type="button" class="cover-pick" title="Choose photo">
+          ${current ? `<img src="${esc(R.img(current))}" alt="">` : `<div class="ph">${icon('music')}</div>`}
+          <span class="cover-hover">${icon('edit')}<span>Choose photo</span></span>
+        </button>
+        <input type="file" accept="image/jpeg,image/png,image/webp,image/*" hidden>
+        <button type="button" class="btn small cover-remove ${pl.customImage ? '' : 'hidden'}">Remove photo</button>
+      </div>
+      <div class="edit-fields">
+        <div class="field"><label>Name</label><input name="n" value="${esc(pl.title)}" required></div>
+        <div class="field"><label>Description</label><textarea name="d" style="font-family:inherit;min-height:90px" placeholder="Add an optional description">${esc(pl.description || '')}</textarea></div>
+      </div>
+      <div class="actions"><button type="button" class="btn" data-x>Cancel</button><button class="btn white">Save</button></div></form>`);
+    const file = m.querySelector('input[type=file]');
+    const pick = m.querySelector('.cover-pick');
+    const removeBtn = m.querySelector('.cover-remove');
+    let cover = null; // a new picture (Blob), or 'remove'
+    pick.onclick = () => file.click();
+    file.onchange = async () => {
+      const f = file.files[0];
+      if (!f) return;
+      try {
+        cover = await squareJpeg(f);
+        pick.querySelector('img, .ph').outerHTML = `<img src="${URL.createObjectURL(cover)}" alt="">`;
+        removeBtn.classList.remove('hidden');
+      } catch (err) { R.fail(err); }
+    };
+    removeBtn.onclick = () => {
+      cover = 'remove';
+      pick.querySelector('img, .ph').outerHTML = fallback && !pl.customImage ? `<img src="${esc(R.img(fallback))}" alt="">` : `<div class="ph">${icon('music')}</div>`;
+      removeBtn.classList.add('hidden');
+    };
     m.querySelector('[data-x]').onclick = () => R.closeModal();
     m.querySelector('form').onsubmit = async (e) => {
       e.preventDefault();
+      const btn = e.target.querySelector('.btn.white');
+      btn.disabled = true;
       try {
-        await api('Playlists/' + pl.id, { body: { name: e.target.n.value, description: e.target.d.value } });
+        if (e.target.n.value !== pl.title || e.target.d.value !== (pl.description || '')) {
+          await api('Playlists/' + pl.id, { body: { name: e.target.n.value, description: e.target.d.value } });
+        }
+        if (cover === 'remove') await api(`Playlists/${pl.id}/Image`, { method: 'DELETE' });
+        else if (cover) {
+          const res = await fetch(R.url(`Resonance/Playlists/${pl.id}/Image`), { method: 'POST', headers: { Authorization: R.authHeader(), 'Content-Type': 'image/jpeg' }, body: cover });
+          if (!res.ok) { let msg = 'Could not save the cover'; try { msg = (await res.json()).error || msg; } catch { /* ignore */ } throw new Error(msg); }
+        }
         R.closeModal();
         R.refreshPlaylists();
         R.render();
-      } catch (err) { R.fail(err); }
+      } catch (err) { btn.disabled = false; R.fail(err); }
     };
+    if (pickNow) file.click();
   }
 
   R.route('/playlist/:id', async (v, p) => {
@@ -387,7 +450,14 @@
     const sharedWith = (pl.shares || []).length;
     const sub = `<b>${esc(pl.author || '')}</b>${pl.isPublic ? ` • ${icon('globe', 'small')} Public` : ''}${sharedWith ? ` • Shared with ${R.plural(sharedWith, 'person').replace('persons', 'people')}` : ''} • ${trackSummary(pl.tracks)}`;
     const hdr = header({ kind: pl.canEdit && !isOwner ? 'Collaborative playlist' : 'Playlist', title: pl.title, cover: pl.thumbnail || pl.tracks.find((t) => t.thumbnail)?.thumbnail, desc: pl.description, sub });
-    if (pl.canEdit) { hdr.querySelector('h1').style.cursor = 'pointer'; hdr.querySelector('h1').onclick = () => editModal(pl); }
+    if (pl.canEdit) {
+      hdr.querySelector('h1').style.cursor = 'pointer';
+      hdr.querySelector('h1').onclick = () => editModal(pl);
+      const cv = hdr.querySelector('.cover');
+      cv.classList.add('editable');
+      cv.title = 'Change cover';
+      cv.onclick = () => editModal(pl);
+    }
     v.appendChild(hdr);
     const streaming = pl.tracks.filter((t) => t.source !== 'local' && !t.downloaded).length;
     v.appendChild(actionBar([
@@ -398,6 +468,7 @@
       streaming && R.state.me?.canDownload ? { icon: 'download', title: `Download ${streaming} streaming songs to the library`, action: async () => { const r = await api('Downloads/Playlist/' + pl.id, { method: 'POST' }); R.toast(`Queued ${R.plural(r.length, 'download')}`, 'ok'); } } : null,
       { icon: 'more', title: 'More', action: (e) => R.menu(e.currentTarget, [
         pl.canEdit ? { label: 'Edit details', icon: 'edit', action: () => editModal(pl) } : null,
+        pl.canEdit ? { label: 'Change cover', icon: 'upload', action: () => editModal(pl, { pickNow: true }) } : null,
         isOwner ? { label: 'Share', icon: 'share', action: () => shareModal(pl) } : null,
         { label: 'Add to queue', icon: 'queue', action: () => { R.player.addToQueue(pl.tracks); R.toast('Added to queue'); } },
         { label: 'Duplicate', icon: 'copy', action: async () => { const r = await api(`Playlists/${pl.id}/Duplicate`, { body: {} }); await R.refreshPlaylists(); R.go('#/playlist/' + r.id); } },

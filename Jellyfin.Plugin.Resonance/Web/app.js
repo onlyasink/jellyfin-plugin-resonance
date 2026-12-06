@@ -165,6 +165,7 @@
     return u + (u.includes('?') ? '&' : '?') + 'ApiKey=' + encodeURIComponent(R.auth?.token || '') + (path.startsWith('Audio/') ? '&DeviceId=' + encodeURIComponent(deviceId) + (R.auth?.userId ? '&UserId=' + encodeURIComponent(R.auth.userId) : '') : '');
   };
 
+  R.authHeader = () => authHeader(R.auth?.token);
   R.api = async (path, opts = {}) => {
     const headers = { Authorization: authHeader(R.auth?.token) };
     let body = opts.body;
