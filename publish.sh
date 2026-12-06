@@ -24,7 +24,7 @@ dotnet build Jellyfin.Plugin.Resonance/Jellyfin.Plugin.Resonance.csproj -c Relea
   -p:Version="$version" -p:AssemblyVersion="$version" -p:FileVersion="$version"
 
 out=$(mktemp)
-GITHUB_OUTPUT="$out" GITHUB_REPOSITORY_OWNER="${repo%%/*}" VERSION="$version" .github/scripts/package.sh
+GITHUB_OUTPUT="$out" GITHUB_REPOSITORY_OWNER="${repo%%/*}" VERSION="$version" scripts/package.sh
 zip=$(sed -n 's/^zip=//p' "$out")
 mkdir -p releases
 mv "$zip" "releases/$zip"
@@ -32,7 +32,7 @@ mv "$zip" "releases/$zip"
 GITHUB_REPOSITORY="$repo" DEFAULT_BRANCH="$branch" TAG="v$raw" ZIP="$zip" \
   CHECKSUM=$(sed -n 's/^checksum=//p' "$out") TIMESTAMP=$(sed -n 's/^timestamp=//p' "$out") \
   SOURCE_URL="https://raw.githubusercontent.com/$repo/$branch/releases/$zip" \
-  .github/scripts/update-manifest.sh manifest.json
+  scripts/update-manifest.sh manifest.json
 
 rm -rf package meta.json changelog.txt "$out"
 echo "Done. Commit releases/$zip and manifest.json, then push."

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Adds this build to a Jellyfin plugin repository manifest, newest version first.
-# Usage: update-manifest.sh path/to/manifest.json   (reads meta.json and env from the release job)
+# Usage: update-manifest.sh path/to/manifest.json   (reads meta.json and the environment publish.sh sets)
 set -euo pipefail
 
 manifest="$1"
 [ -s "$manifest" ] || echo '[]' > "$manifest"
 
-url="${SOURCE_URL:-https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${ZIP}}"
+url="${SOURCE_URL:?SOURCE_URL is required}"
 image="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${DEFAULT_BRANCH}/Jellyfin.Plugin.Resonance/Web/icon.png"
 
 jq --slurpfile meta meta.json \
