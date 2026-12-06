@@ -567,6 +567,15 @@
   }
   /** Sets Skyline's accent: a sky colour, the sky for this time of day, or a colour from the playing song's cover. */
   let accentFor = null, skyTimer = 0;
+  const DEFAULT_ACCENT = '#ff7828';
+  const hexRgb = (hex) => { const n = parseInt(String(hex).replace('#', ''), 16) || 0; return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+  // Accent text and icons sit on near-black glass, so a custom colour too dark to read there is lifted (same hue)
+  const readableAccent = (hex) => {
+    const rgb = hexRgb(hex);
+    const [L, a, b] = toOklab(...rgb);
+    if (L >= 0.62) return rgb;
+    return oklchToRgb(0.62, Math.hypot(a, b), (Math.atan2(b, a) * 180) / Math.PI);
+  };
   function applyAccent(t) {
     const choice = R.theme.prefs.accent || 'hot';
     clearInterval(skyTimer);
@@ -575,6 +584,7 @@
       const [, a, bb] = toOklab(r, g, b);
       rootStyle.setProperty('--seed-h', (((Math.atan2(bb, a) * 180) / Math.PI + 360) % 360).toFixed(1));
     };
+    if (choice === 'custom') { accentFor = null; return set(readableAccent(R.theme.prefs.accentColor || DEFAULT_ACCENT)); }
     if (choice === 'sky') {
       accentFor = null;
       set(skyRgb(skyNow()));
@@ -2033,11 +2043,14 @@
       return `<span class="sw" style="background:oklch(0.2 ${0.012 * k} ${h})"><i style="background:oklch(0.84 ${Math.min(c, 0.17)} ${h})"></i><i style="background:oklch(0.4 ${Math.min(c, 0.11)} ${h})"></i><i style="background:oklch(0.34 ${Math.min(c, 0.045)} ${h})"></i></span>`;
     };
     const m = R.modal(`<h2>Theme</h2><div class="theme-grid">${R.THEMES.map((t) => `<button type="button" class="theme-card" data-id="${t.id}">${swatch(t)}<span class="tn">${esc(t.name)}</span>${t.desc ? `<span class="td">${esc(t.desc)}</span>` : ''}</button>`).join('')}</div>
-      <div class="wall-opts"><div class="label">Accent</div><div class="sky-accents">
-        <button type="button" class="auto" data-accent="sky" title="Time of day"></button>
-        <button type="button" class="art" data-accent="artwork" title="From the cover of what’s playing">${R.icon('music')}</button>
+      <div class="wall-opts"><div class="label">Accent</div><div class="accent-opts">
+        <div class="chips accent-mode">
+          <button type="button" class="pill" data-accent="artwork">${R.icon('music')}Artwork colours</button>
+          <label class="pill" data-accent="custom" title="Choose a colour"><span class="dot"></span>Custom colour<input type="color" aria-label="Custom accent colour"></label>
+        </div>
+        <div class="sky-accents"><button type="button" class="auto" data-accent="sky" title="Time of day"></button>
         ${R.SKY_ACCENTS.map((a) => `<button type="button" data-accent="${a.id}" title="${esc(a.name)}" style="--c:rgb(${a.rgb.join(',')})"></button>`).join('')}
-      </div><div class="label" style="margin-top:16px">Wallpaper</div><div class="chips" style="margin:8px 0 0">
+      </div></div><div class="label" style="margin-top:16px">Wallpaper</div><div class="chips" style="margin:8px 0 0">
         <button type="button" class="pill" data-wall="skyline">Skyline photos</button>
         <button type="button" class="pill" data-wall="artwork">Now playing</button>
         <button type="button" class="pill" data-wall="custom">Your photo…</button>
@@ -2049,11 +2062,19 @@
       m.querySelector('.wall-opts').classList.toggle('hidden', !themeDef().style);
       $$('[data-wall]', m).forEach((b) => b.classList.toggle('active', b.dataset.wall === wallMode()));
       $$('[data-accent]', m).forEach((b) => b.classList.toggle('active', b.dataset.accent === (R.theme.prefs.accent || 'hot')));
+      const custom = R.theme.prefs.accentColor || DEFAULT_ACCENT;
+      picker.value = custom;
+      m.querySelector('.accent-mode .dot').style.background = `rgb(${readableAccent(custom).join(',')})`;
     };
-    m.querySelector('.sky-accents').onclick = (e) => {
+    const picker = m.querySelector('.accent-mode input[type=color]');
+    m.querySelector('.accent-opts').onclick = (e) => {
       const b = e.target.closest('[data-accent]');
-      if (b) { R.theme.set({ accent: b.dataset.accent }); sync(); }
+      if (!b) return;
+      // the custom chip is a label: the click also opens the colour picker; choosing it alone reuses the last colour
+      R.theme.set({ accent: b.dataset.accent });
+      sync();
     };
+    picker.oninput = () => { R.theme.set({ accent: 'custom', accentColor: picker.value }); sync(); };
     m.querySelector('.theme-grid').onclick = (e) => {
       const b = e.target.closest('.theme-card');
       if (b) { R.theme.set({ theme: b.dataset.id }); sync(); }

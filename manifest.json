@@ -3,6 +3,14 @@
     "guid": "65373438-9a04-41f9-9ee3-7289005afc01",
     "versions": [
       {
+        "version": "1.3.1.0",
+        "changelog": "Skyline: choose a custom accent colour, or use the colours of the playing song's artwork.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/onlyasink/jellyfin-plugin-resonance/main/releases/resonance_1.3.1.0.zip",
+        "checksum": "07441a4c16cc8d2c4f0c92b6f1d6911f",
+        "timestamp": "2026-12-06T12:50:31Z"
+      },
+      {
         "version": "1.3.0.0",
         "changelog": "Themes: Artwork, seven colour themes, and Skyline (the original look of aquahuskywx.me, with its fonts, photos, accent fog and Reveal glow). Full-window Apple Music-style Now Playing on desktop. Pick a playlist cover from its songs' artwork. Short shelves keep card-sized tiles.",
         "targetAbi": "12.4.0.0",

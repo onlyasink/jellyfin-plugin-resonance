@@ -1054,7 +1054,13 @@ body.no-track #btn-immersive { opacity: .45; pointer-events: none; }
 .sky-accents button.active { outline: 2px solid var(--on-surface); outline-offset: 2px; }
 .sky-accents button .ic { width: 18px; height: 18px; }
 .sky-accents button.auto { background: conic-gradient(rgb(255 105 150), rgb(255 200 60), rgb(255 90 20), rgb(80 120 220), rgb(255 105 150)); }
-.sky-accents button.art { background: linear-gradient(135deg, #5a5a5a, #1d1d1d); color: #fff; }
+.accent-mode { margin: 8px 0 12px; }
+.accent-mode .pill { gap: 8px; position: relative; cursor: pointer; }
+.accent-mode .pill .ic { width: 18px; height: 18px; }
+.accent-mode .dot { width: 16px; height: 16px; border: 1px solid rgba(255, 255, 255, .3); flex: none; }
+:root:not([data-theme=skyline]) .accent-mode .dot { border-radius: 50%; }
+/* the native colour picker, invisible over its chip so clicking anywhere on the chip opens it */
+.accent-mode input[type=color] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
 
 @media (max-width: 800px) {
   :root[data-theme=skyline] .main { border: 0; -webkit-backdrop-filter: none; backdrop-filter: none; background: color-mix(in oklch, var(--sky-card) 72%, transparent); }
