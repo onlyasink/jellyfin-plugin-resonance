@@ -56,7 +56,7 @@ Jellyfin installs plugins from a *plugin repository*, which is a `manifest.json`
 
 1. In Jellyfin, open **Dashboard → Plugins → Repositories** (on older versions, the **Repositories** tab in **Plugins**) and add:
    - Name: `Resonance`
-   - URL: `https://raw.githubusercontent.com/<owner>/<repo>/main/manifest.json`
+   - URL: `https://raw.githubusercontent.com/onlyasink/jellyfin-plugin-resonance/main/manifest.json`
 2. Open **Catalog**, find **Resonance** under *Music*, and install it.
 3. Restart Jellyfin.
 
