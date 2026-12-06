@@ -1,12 +1,15 @@
 # Builds the plugin, attaches it to a GitHub release and adds it to manifest.json,
 # which is the plugin repository URL you give Jellyfin.
 #
-# Start a release either way:
+# Start a release any of these ways:
+#   - push a tag like v1.0.1 (an annotated tag's message becomes the changelog),
 #   - publish a release on GitHub with a tag like v1.0.1 (the release notes become the changelog), or
 #   - Actions -> Release -> Run workflow, and enter a version and changelog.
 name: Release
 
 on:
+  push:
+    tags: ['v*']
   release:
     types: [published]
   workflow_dispatch:
@@ -45,6 +48,7 @@ jobs:
         id: v
         env:
           EVENT: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
           RELEASE_TAG: ${{ github.event.release.tag_name }}
           RELEASE_BODY: ${{ github.event.release.body }}
           INPUT_VERSION: ${{ inputs.version }}
@@ -70,11 +74,11 @@ jobs:
 
       - name: Publish release
         env:
-          EVENT: ${{ github.event_name }}
           TAG: ${{ steps.v.outputs.tag }}
           ZIP: ${{ steps.pkg.outputs.zip }}
         run: |
-          if [ "$EVENT" = release ]; then
+          # A release published on GitHub also pushes its tag, so either run may find the release already there.
+          if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$ZIP" --clobber
           else
             gh release create "$TAG" "$ZIP" --target "$GITHUB_SHA" \

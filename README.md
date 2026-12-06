@@ -64,8 +64,9 @@ New releases then appear as updates in Jellyfin. Jellyfin downloads the manifest
 
 ### Publishing a release
 
-Releases are built by GitHub Actions (`.github/workflows/release.yml`). Either:
+Releases are built by GitHub Actions (`.github/workflows/release.yml`). Any of these starts one:
 
+- push a tag like `v1.0.1` (`git tag -a v1.0.1 -m "What changed"` then `git push origin v1.0.1`); the tag message becomes the changelog,
 - publish a GitHub release with a tag like `v1.0.1`; its notes become the changelog, or
 - run **Actions → Release → Run workflow** and type a version and changelog.
 

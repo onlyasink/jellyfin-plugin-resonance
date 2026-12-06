@@ -6,6 +6,15 @@ set -euo pipefail
 if [ "$EVENT" = release ]; then
   tag="$RELEASE_TAG"
   printf '%s\n' "$RELEASE_BODY" > changelog.txt
+elif [ "$EVENT" = push ]; then
+  tag="$REF_NAME"
+  # actions/checkout can leave a lightweight copy of the tag, so fetch the real one for its message.
+  git fetch --force origin "refs/tags/$tag:refs/tags/$tag" >/dev/null 2>&1 || true
+  if [ "$(git cat-file -t "refs/tags/$tag" 2>/dev/null)" = tag ]; then
+    git for-each-ref "refs/tags/$tag" --format='%(contents)' > changelog.txt
+  else
+    : > changelog.txt
+  fi
 else
   tag="v${INPUT_VERSION#v}"
   printf '%s\n' "$INPUT_CHANGELOG" > changelog.txt
