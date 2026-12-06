@@ -210,8 +210,12 @@ public sealed class LocalLibraryService : IDisposable
             IncludeItemTypes = new[] { BaseItemKind.Playlist },
             Recursive = true,
             SearchTerm = term,
-            Limit = 8,
-        }).OfType<Playlist>().Where(p => p.MediaType == MediaType.Audio || p.MediaType == MediaType.Unknown).Select(ToCard).ToList();
+            Limit = 100,
+        }).OfType<Playlist>()
+        .Where(p => (p.MediaType == MediaType.Audio || p.MediaType == MediaType.Unknown) && p.IsVisible(user)) // yours, public, or shared with you
+        .Take(8)
+        .Select(ToCard)
+        .ToList();
     }
 
     /// <summary>Gets a user's most played tracks.</summary>

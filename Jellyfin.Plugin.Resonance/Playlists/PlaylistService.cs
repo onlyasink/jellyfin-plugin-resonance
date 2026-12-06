@@ -101,11 +101,8 @@ public sealed class PlaylistService
     /// <returns>Playlists (without tracks).</returns>
     public List<PlaylistInfo> List(User user)
     {
-        var items = _libraryManager.GetItemList(new InternalItemsQuery(user)
-        {
-            IncludeItemTypes = new[] { BaseItemKind.Playlist },
-            Recursive = true,
-        }).OfType<Playlist>()
+        // the playlist manager applies Jellyfin's own rule: yours, public, or shared with you
+        var items = _playlistManager.GetPlaylists(user.Id)
         .Where(p => p.MediaType is MediaType.Audio or MediaType.Unknown)
         .OrderByDescending(p => p.DateModified)
         .ToList();

@@ -104,11 +104,16 @@ public sealed class LibraryController : ResonanceControllerBase
         {
             id = user.Id,
             name = user.Username,
+            imageTag = ImageTag(user),
             isAdmin = IsAdmin,
             canDownload = !string.IsNullOrWhiteSpace(cfg.DownloadPath) && (cfg.AllowUserDownloads || IsAdmin),
             version = Plugin.Instance.Version.ToString(),
         });
     }
+
+    /// <summary>A tag that changes when the user's Jellyfin profile picture changes, or null without one.</summary>
+    private static string? ImageTag(Jellyfin.Database.Implementations.Entities.User user)
+        => user.ProfileImage is { } img ? img.LastModified.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
 
     /// <summary>Other users on this server (for sharing and blends).</summary>
     /// <returns>Users.</returns>
@@ -118,7 +123,7 @@ public sealed class LibraryController : ResonanceControllerBase
         var me = CurrentUserId;
         return Json(UserManager.GetUsers()
             .Where(u => u.Id != me)
-            .Select(u => new { id = u.Id, name = u.Username })
+            .Select(u => new { id = u.Id, name = u.Username, imageTag = ImageTag(u) })
             .OrderBy(u => u.name, StringComparer.OrdinalIgnoreCase)
             .ToList());
     }

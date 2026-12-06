@@ -55,6 +55,7 @@
     globe: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z',
     lock: 'M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z',
     export: 'M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z',
+    person: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 4c1.93 0 3.5 1.57 3.5 3.5S13.93 13 12 13s-3.5-1.57-3.5-3.5S10.07 6 12 6zm0 14c-2.03 0-4.43-.82-6.14-2.88a9.947 9.947 0 0 1 12.28 0C16.43 19.18 14.03 20 12 20z',
     logout: 'M10.09 15.59 11.5 17l5-5-5-5-1.41 1.41L12.67 11H3v2h9.67l-2.58 2.59zM19 3H5a2 2 0 0 0-2 2v4h2V5h14v14H5v-4H3v4a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z',
     graph: 'M3.5 18.49l6-6.01 4 4L22 6.92l-1.41-1.41-7.09 7.97-4-4L2 16.99z',
   };
@@ -146,6 +147,14 @@
     return R.server + '/' + path.replace(/^\/+/, '');
   };
   R.img = (path) => (path ? R.url(path) : '');
+  // a Jellyfin user's profile picture, or their initial when they have none (or it fails to load)
+  R.avatar = (u, size = 36) => {
+    const initial = esc(((u?.name || '?').trim()[0] || '?').toUpperCase());
+    const img = u?.imageTag
+      ? `<img src="${R.url(`UserImage?userId=${encodeURIComponent(R.normId(u.id))}&tag=${encodeURIComponent(u.imageTag)}&maxHeight=${size * 2}&quality=90`)}" alt="">`
+      : '';
+    return `<div class="avatar" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.42)}px">${initial}${img}</div>`;
+  };
   R.mediaUrl = (path) => {
     const u = R.url(path);
     // streaming songs use signed URLs that need no token
@@ -240,6 +249,7 @@
     for (const it of items) {
       if (!it) continue;
       if (it === '-') { menuEl.appendChild(document.createElement('hr')); continue; }
+      if (it.html) { menuEl.appendChild(R.h(`<div class="menu-head">${it.html}</div>`)); continue; }
       if (it.search) {
         const box = R.h(`<div class="menu-search"><input placeholder="${esc(it.search)}"></div>`);
         box.querySelector('input').addEventListener('input', (e) => it.onInput(e.target.value));
@@ -259,6 +269,9 @@
     }
     menuEl.classList.remove('hidden');
     menuEl._scroll = $('#main').scrollTop;
+    // the click that opened the menu is still bubbling up to the document; don't let it close the menu again
+    menuEl._opening = true;
+    setTimeout(() => { menuEl._opening = false; }, 0);
     let x, y;
     if (anchor instanceof MouseEvent) { x = anchor.clientX; y = anchor.clientY; } else {
       const r = anchor.getBoundingClientRect();
@@ -268,7 +281,7 @@
     menuEl.style.left = Math.max(8, Math.min(x, innerWidth - mw - 8)) + 'px';
     menuEl.style.top = Math.max(8, y + mh > innerHeight - 8 ? y - mh : y) + 'px';
   };
-  document.addEventListener('click', (e) => { if (!menuEl.contains(e.target)) R.closeMenu(); });
+  document.addEventListener('click', (e) => { if (!menuEl._opening && !menuEl.contains(e.target)) R.closeMenu(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { R.closeMenu(); R.closeModal(); } });
   $('#main').addEventListener('scroll', () => { if (Math.abs($('#main').scrollTop - (menuEl._scroll ?? 0)) > 40) R.closeMenu(); }, { passive: true });
 
@@ -1313,6 +1326,9 @@
     } catch (e) { R.fail(e); }
   };
   $('#user-btn').onclick = (e) => R.menu(e.currentTarget, [
+    { html: `${R.avatar(R.state.me, 40)}<div class="grow"><div class="t">${esc(R.state.me.name)}</div><div class="s">${R.state.me.isAdmin ? 'Administrator' : 'Signed in'}</div></div>` },
+    '-',
+    { label: 'Your Jellyfin profile', icon: 'person', action: () => { window.open(R.server + '/web/#/userprofile?userId=' + encodeURIComponent(R.normId(R.state.me.id)), '_blank', 'noopener'); } },
     { label: 'Open Jellyfin', icon: 'export', action: () => { location.href = R.server + '/web/'; } },
     R.state.me?.isAdmin ? { label: 'Resonance settings', icon: 'edit', action: () => { location.href = R.server + '/web/#/configurationpage?name=Resonance'; } } : null,
     '-',
@@ -1333,7 +1349,8 @@
     }
     $('#login').classList.add('hidden');
     $('#app').classList.remove('hidden');
-    $('#user-btn').textContent = R.state.me.name;
+    $('#user-btn').innerHTML = `${R.avatar(R.state.me, 28)}<span>${esc(R.state.me.name)}</span>`;
+    $('#user-btn').title = 'Account';
     $('#nav-downloads').classList.toggle('hidden', !R.state.me.canDownload && !R.state.me.isAdmin);
     hydrateIcons();
     await restore();

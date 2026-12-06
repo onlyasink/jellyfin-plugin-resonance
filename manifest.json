@@ -3,6 +3,14 @@
     "guid": "65373438-9a04-41f9-9ee3-7289005afc01",
     "versions": [
       {
+        "version": "1.0.3.0",
+        "changelog": "Other users' private playlists no longer appear in the playlist list or search; you see your own, public ones, and ones shared with you. The account button now shows your Jellyfin profile picture, and its menu (which didn't open before) has sign out and a link to your Jellyfin profile. Menus no longer close the moment they open.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/onlyasink/jellyfin-plugin-resonance/main/releases/resonance_1.0.3.0.zip",
+        "checksum": "0fa83bcaa041b07fa10391f30d15c074",
+        "timestamp": "2026-12-06T11:17:45Z"
+      },
+      {
         "version": "1.0.2.0",
         "changelog": "Fixes local music not playing in the Resonance player on Jellyfin 12 (it used a sign-in method Jellyfin no longer accepts by default). When YouTube refuses a song's stream (HTTP 403), yt-dlp now downloads the song and plays that copy instead of skipping it, and does so ahead of time for the next song. Stream URLs are fetched over the IP family they were issued for.",
         "targetAbi": "12.4.0.0",

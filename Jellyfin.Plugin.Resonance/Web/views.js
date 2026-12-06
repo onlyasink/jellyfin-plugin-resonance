@@ -349,7 +349,7 @@
     const m = R.modal(`<h2>Share "${esc(pl.title)}"</h2>
       <label class="check"><input type="checkbox" id="sh-public" ${pl.isPublic ? 'checked' : ''}><span><b>Visible to everyone on this server</b><br><span class="muted" style="font-size:13px">Anyone with an account here can find and play it.</span></span></label>
       <div class="label" style="margin:18px 0 6px">Share with people</div>
-      <div id="sh-users">${users.length ? users.map((u) => `<div class="user-pick"><div class="avatar">${esc(u.name[0].toUpperCase())}</div><div class="grow">${esc(u.name)}</div>
+      <div id="sh-users">${users.length ? users.map((u) => `<div class="user-pick">${R.avatar(u)}<div class="grow">${esc(u.name)}</div>
         <select class="input" style="width:auto" data-u="${R.normId(u.id)}"><option value="">No access</option><option value="view" ${shares.has(R.normId(u.id)) && !shares.get(R.normId(u.id)) ? 'selected' : ''}>Can listen</option><option value="edit" ${shares.get(R.normId(u.id)) ? 'selected' : ''}>Can edit (collaborative)</option></select></div>`).join('') : '<div class="muted">There are no other users on this server.</div>'}</div>
       <div class="actions"><button class="btn" data-x>Cancel</button><button class="btn white" data-ok>Save</button></div>`);
     m.querySelector('[data-x]').onclick = () => R.closeModal();
@@ -604,7 +604,7 @@
     v.innerHTML = '';
     v.appendChild(header({ kind: 'Blend', title: 'Create a Blend', sub: 'A shared playlist mixing the tastes of people on this server. Everyone in the Blend can see and edit it.', placeholder: 'blend', color: '#0d73ec' }));
     if (!users.length) { v.appendChild(empty('No one to blend with', 'Blends need at least one other user on this Jellyfin server.')); return; }
-    const form = h(`<div style="margin-top:24px;max-width:640px"><div class="box"><div class="label" style="margin-bottom:10px">Who's in?</div>${users.map((u) => `<label class="user-pick check"><input type="checkbox" value="${R.normId(u.id)}"><div class="avatar">${esc(u.name[0].toUpperCase())}</div>${esc(u.name)}</label>`).join('')}</div>
+    const form = h(`<div style="margin-top:24px;max-width:640px"><div class="box"><div class="label" style="margin-bottom:10px">Who's in?</div>${users.map((u) => `<label class="user-pick check"><input type="checkbox" value="${R.normId(u.id)}">${R.avatar(u)}${esc(u.name)}</label>`).join('')}</div>
       <div class="box"><div class="row"><div class="field grow"><label>Name (optional)</label><input id="bl-name" placeholder="e.g. Road trip"></div><div class="field" style="width:140px"><label>Songs</label><input id="bl-size" type="number" min="10" max="200" value="50"></div></div></div>
       <button class="btn primary" id="bl-go">Create Blend</button></div>`);
     v.appendChild(form);
