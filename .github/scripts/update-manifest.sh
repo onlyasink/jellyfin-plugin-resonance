@@ -6,7 +6,7 @@ set -euo pipefail
 manifest="$1"
 [ -s "$manifest" ] || echo '[]' > "$manifest"
 
-url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${ZIP}"
+url="${SOURCE_URL:-https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${ZIP}}"
 image="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${DEFAULT_BRANCH}/Jellyfin.Plugin.Resonance/Web/icon.png"
 
 jq --slurpfile meta meta.json \

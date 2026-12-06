@@ -1,1 +1,21 @@
-[]
+[
+  {
+    "guid": "65373438-9a04-41f9-9ee3-7289005afc01",
+    "versions": [
+      {
+        "version": "1.0.0.0",
+        "changelog": "Initial release.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/onlyasink/jellyfin-plugin-resonance/main/releases/resonance_1.0.0.0.zip",
+        "checksum": "073069b1ebf8833ebb5abc776f6d9023",
+        "timestamp": "2026-12-06T10:36:32Z"
+      }
+    ],
+    "name": "Resonance",
+    "description": "Discover and stream music from YouTube Music, save it to your library without downloading, radio and personalised mixes, shared playlists, playlist blends, downloads into the music library, and playlist import from Spotify, Apple Music, YouTube Music and text files.",
+    "overview": "A Spotify-style music app for Jellyfin",
+    "owner": "onlyasink",
+    "category": "Music",
+    "imageUrl": "https://raw.githubusercontent.com/onlyasink/jellyfin-plugin-resonance/main/Jellyfin.Plugin.Resonance/Web/icon.png"
+  }
+]

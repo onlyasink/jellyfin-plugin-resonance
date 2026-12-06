@@ -64,7 +64,15 @@ New releases then appear as updates in Jellyfin. Jellyfin downloads the manifest
 
 ### Publishing a release
 
-Releases are built by GitHub Actions (`.github/workflows/release.yml`). Any of these starts one:
+Releases are kept in the repository itself: each version's zip is in `releases/`, and `manifest.json` points at its raw GitHub URL. To publish a new version:
+
+```bash
+./publish.sh 1.0.1 "What changed"
+```
+
+It runs the tests, builds the plugin, writes `releases/resonance_1.0.1.0.zip` and adds that version to `manifest.json`. Commit both and push to `main`, and Jellyfin offers the update.
+
+Alternatively, GitHub Actions can build releases instead (`.github/workflows/release.yml`), attaching the zip to a GitHub release rather than committing it. Any of these starts one:
 
 - push a tag like `v1.0.1` (`git tag -a v1.0.1 -m "What changed"` then `git push origin v1.0.1`); the tag message becomes the changelog,
 - publish a GitHub release with a tag like `v1.0.1`; its notes become the changelog, or
