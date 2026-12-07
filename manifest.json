@@ -3,6 +3,14 @@
     "guid": "65373438-9a04-41f9-9ee3-7289005afc01",
     "versions": [
       {
+        "version": "1.4.1.0",
+        "changelog": "Support for the Resonance desktop and phone apps: they show what's playing on Discord and the lock screen, take controls from the lock screen and notification, and add App settings and Change server to the account menu. Links to Jellyfin's own web app open in the browser from the apps.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/onlyasink/jellyfin-plugin-resonance/main/releases/resonance_1.4.1.0.zip",
+        "checksum": "dd05a1ba6a0ad7d1136db22ecdb56159",
+        "timestamp": "2026-12-07T05:06:26Z"
+      },
+      {
         "version": "1.4.0.0",
         "changelog": "Resonance is now its own scrobbler. It records what you play in Resonance and in your other Jellyfin apps (Finamp, Jellyfin Web, Symfonium…) and keeps it all on your server. New Stats page: top artists, albums and tracks, listening charts, every scrobble, and what you're playing now. Other players can scrobble in through a ListenBrainz-compatible endpoint. Import your history from Last.fm, ListenBrainz or Spotify, export it any time, or pause with a private session.",
         "targetAbi": "12.4.0.0",

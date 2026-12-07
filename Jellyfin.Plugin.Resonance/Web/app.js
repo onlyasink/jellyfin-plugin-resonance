@@ -1314,7 +1314,7 @@
     if (audio.paused) audio.play().catch(R.fail); else audio.pause();
   };
 
-  P.stop = () => { if (P.npKey) { P.npKey = null; R.api('Scrobbles/NowPlaying', { method: 'DELETE' }).catch(() => {}); } audio.pause(); audio.removeAttribute('src'); P.started = false; syncTrackShown(); R.closeFull?.(); R.immersive?.close(); };
+  P.stop = () => { if (P.npKey) { P.npKey = null; R.api('Scrobbles/NowPlaying', { method: 'DELETE' }).catch(() => {}); } audio.pause(); audio.removeAttribute('src'); P.started = false; syncTrackShown(); P.native(); R.closeFull?.(); R.immersive?.close(); };
 
   P.playNext = (tracks) => {
     if (!cur()) return P.playTracks(tracks, 0);
@@ -1506,6 +1506,37 @@
     { input: $('#imm-seek'), cur: $('#imm-cur') },
   ];
 
+  // The desktop and phone apps show what's playing on Discord, the lock screen and the media notification, and
+  // send the controls pressed there back as 'resonance-native' events.
+  P.native = () => {
+    const native = window.ResonanceNative;
+    if (!native?.playerState) return;
+    const t = cur();
+    if (!t || !P.started) { native.playerState({ active: false }); return; }
+    const d = isFinite(audio.duration) && audio.duration > 0 ? audio.duration : (t.duration || 0);
+    let artwork = null;
+    try { artwork = t.thumbnail ? new URL(R.img(t.thumbnail), location.href).href : null; } catch { /* ignore */ }
+    native.playerState({
+      active: true,
+      playing: !audio.paused,
+      title: t.title || '',
+      artist: R.artistNames(t),
+      album: t.album?.name || null,
+      artwork,
+      durationMs: Math.round(d * 1000),
+      positionMs: Math.round((audio.currentTime || 0) * 1000),
+    });
+  };
+  window.addEventListener('resonance-native', (e) => {
+    const { command, position } = e.detail || {};
+    if (command === 'play') { if (audio.paused || !audio.src) P.toggle(); }
+    else if (command === 'pause') audio.pause();
+    else if (command === 'toggle') P.toggle();
+    else if (command === 'next') P.next(false);
+    else if (command === 'previous') P.prev();
+    else if (command === 'seek' && Number.isFinite(position)) audio.currentTime = Math.max(0, position);
+  });
+
   // audio events
   function syncPlaying() {
     const playing = !audio.paused;
@@ -1517,10 +1548,13 @@
     }
     if ('mediaSession' in navigator) navigator.mediaSession.playbackState = playing ? 'playing' : 'paused';
     wavesKick();
+    P.native();
   }
   audio.addEventListener('play', syncPlaying);
   audio.addEventListener('pause', () => { syncPlaying(); save(); });
   audio.addEventListener('ended', () => { P.ended = true; P.next(true); });
+  audio.addEventListener('seeked', () => P.native());
+  audio.addEventListener('durationchange', () => P.native());
   audio.addEventListener('timeupdate', () => {
     const t = audio.currentTime;
     if (!audio.paused && t > P.lastTime && t - P.lastTime < 2) P.listened += t - P.lastTime;
@@ -2142,12 +2176,25 @@
       '-',
     ] : []),
     { label: 'Theme', icon: 'palette', action: () => R.themeModal() },
-    { label: 'Your Jellyfin profile', icon: 'person', action: () => { window.open(R.server + '/web/#/userprofile?userId=' + encodeURIComponent(R.normId(R.state.me.id)), '_blank', 'noopener'); } },
-    { label: 'Open Jellyfin', icon: 'export', action: () => { location.href = R.server + '/web/'; } },
-    R.state.me?.isAdmin ? { label: 'Resonance settings', icon: 'edit', action: () => { location.href = R.server + '/web/#/configurationpage?name=Resonance'; } } : null,
+    { label: 'Your Jellyfin profile', icon: 'person', action: () => R.openJellyfin('#/userprofile?userId=' + encodeURIComponent(R.normId(R.state.me.id)), true) },
+    { label: 'Open Jellyfin', icon: 'export', action: () => R.openJellyfin('') },
+    R.state.me?.isAdmin ? { label: 'Resonance settings', icon: 'edit', action: () => R.openJellyfin('#/configurationpage?name=Resonance') } : null,
+    ...(window.ResonanceNative ? [
+      '-',
+      window.ResonanceNative.hasSettings ? { label: 'App settings', icon: 'edit', action: () => window.ResonanceNative.openSettings().catch(R.fail) } : null,
+      { label: 'Change server', icon: 'globe', action: () => window.ResonanceNative.changeServer().catch(R.fail) },
+    ] : []),
     '-',
     { label: 'Sign out', icon: 'logout', action: () => R.logout() },
   ]);
+
+  /** Opens Jellyfin's own web app: in the browser from the Resonance apps (they only show Resonance). */
+  R.openJellyfin = (hash, newTab = false) => {
+    const url = R.server + '/web/' + hash;
+    if (window.ResonanceNative?.openExternal) window.ResonanceNative.openExternal(url).catch(R.fail);
+    else if (newTab) window.open(url, '_blank', 'noopener');
+    else location.href = url;
+  };
 
   // ------------------------------------------------------------------ boot
   async function start() {

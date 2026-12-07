@@ -44,6 +44,7 @@ Resonance turns a Jellyfin server into a Spotify-style music service for everyon
   - bottom sheets for menus
   - the Back button or gesture closes sheets and the player
   - "Add to Home screen" runs it full screen
+- **Desktop and phone apps.** The Resonance apps for Windows, macOS, Linux, Android and iOS ([poliberry/resonance-apps](https://github.com/poliberry/resonance-apps)) open this web app from your server. They add background playback with lock-screen controls on phones and Discord Rich Presence on computers, and their account menu gains **App settings** and **Change server**. Scrobbles from them are credited to the app (`resonance:desktop`, `resonance:android`, `resonance:ios`).
 
   Fonts and wallpapers ship inside the plugin, so nothing is loaded from outside your server. The fonts are under the SIL Open Font License; see `Web/fonts/LICENSE.txt`.
 
