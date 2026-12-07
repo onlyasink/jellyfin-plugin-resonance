@@ -26,6 +26,12 @@ Resonance turns a Jellyfin server into a Spotify-style music service for everyon
   - Plain text, one song per line in almost any format
 
   Every song is matched against your own library first and streams otherwise. You can review the matches and fix them before the playlist is created.
+- **Its own scrobbler.** Resonance keeps a Last.fm-style record of everything you listen to, on your server only:
+  - It counts plays in the Resonance player and its apps, and in your other Jellyfin apps (Jellyfin Web, Finamp, Symfonium and others). A song counts once you've played half of it or four minutes, and songs under 30 seconds don't count.
+  - **Stats** shows top artists, albums and tracks for the last 7, 30 or 90 days, 12 months or all time. It also charts your scrobbles over time and by hour of day, lists every scrobble, and shows what you're playing now.
+  - Other players can scrobble into it through a **ListenBrainz-compatible endpoint** at `https://your-server/Resonance/ListenBrainz`, using the personal token on the Stats page. This works with Pano Scrobbler, Web Scrobbler, multi-scrobbler and others.
+  - **Import your history** from a Last.fm CSV export, a ListenBrainz export, or your Spotify data download. Already-recorded listens are skipped.
+  - **Export** everything as ListenBrainz-style JSON Lines, delete single scrobbles or all of them, or pause recording with a private session.
 - **Lyrics.** Time-synced lyrics come from local `.lrc` files, LRCLIB or YouTube Music.
 - **Playlist covers.** Upload a photo, or pick the artwork of one of the playlist's songs.
 - **Looks and feels like a music app.** A Spotify-style layout in a Material 3 Expressive theme. Pick a theme from the account menu (**Theme**):
@@ -43,7 +49,7 @@ Resonance turns a Jellyfin server into a Spotify-style music service for everyon
 
 ## Privacy
 
-Everything stays on your server. Your listening history, likes, playlists and imports are stored in the plugin's data folder and never leave it. Sharing and Blends only involve users of your own Jellyfin server, and there is no telemetry.
+Everything stays on your server. Your listening history and scrobbles (a SQLite database, `scrobbles.db`), likes, playlists and imports are stored in the plugin's data folder and never leave it. Sharing and Blends only involve users of your own Jellyfin server, and there is no telemetry.
 
 To work, the plugin does make some outgoing requests:
 
@@ -129,10 +135,11 @@ To use cookies, export a Netscape-format `cookies.txt` from music.youtube.com wh
 | `Discovery/` | Recommendations, radio and lyrics. They combine your Jellyfin play history and favourites with YouTube Music's related-music graph. The radio and mix source can be set to *library only*, *hybrid* or *streaming first*. |
 | `Playlists/` | Jellyfin playlists with sharing, mixing, Blends and export. |
 | `Import/` | Source readers, plus a matcher that scores title, artist, duration, album and version tags ("live", "remix", "karaoke"…). |
+| `Scrobbling/` | The scrobble log in SQLite (using the copy Jellyfin ships), recording from Jellyfin's playback reports, stats, and the import readers. `Api/ListenBrainzController` is the ListenBrainz-compatible endpoint. |
 | `Downloads/` | Queue, yt-dlp download, ffmpeg tagging and transcoding, library scan, and swapping streaming copies for downloads in playlists. |
 | `Web/` | The Resonance player: a single-page app with no external dependencies. |
 
-The HTTP API lives under `/Resonance/*`. All of it needs a Jellyfin token except the signed stream URLs and the player's static files.
+The HTTP API lives under `/Resonance/*`. All of it needs a Jellyfin token except the signed stream URLs, the player's static files, and `/Resonance/ListenBrainz`, which takes the user's scrobbling token instead.
 
 ## Development
 
@@ -142,7 +149,8 @@ dotnet test
 
 The tests cover:
 - text matching and match scoring
-- every import format
+- every import format, including scrobble history from Last.fm, ListenBrainz and Spotify
+- the scrobble rules, de-duplication, charts and tokens
 - the playlist mixing algorithms
 - yt-dlp error and cookies-file diagnostics, and stream-URL details (client, format, IP family)
 - the YouTube Music parser, against real API responses (`Jellyfin.Plugin.Resonance.Tests/Fixtures`, from [ytmusicapi](https://github.com/sigma67/ytmusicapi), MIT)

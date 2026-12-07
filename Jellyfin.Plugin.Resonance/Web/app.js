@@ -181,6 +181,7 @@
       headers,
       body,
       signal: opts.signal,
+      keepalive: !!opts.keepalive,
     });
     if (res.status === 401) {
       showLogin();
@@ -247,6 +248,8 @@
     R.toast(err?.message || String(err), 'err');
   };
 
+  /** Which Resonance app this is, for scrobble sources ("web", or what a native shell sets). */
+  R.client = /^[a-z0-9_-]{1,32}$/i.test(window.ResonanceNative?.client || '') ? window.ResonanceNative.client : 'web';
   R.isMobile = () => matchMedia('(max-width: 800px)').matches;
 
   // Overlays on phones (sheets, dialogs, the full-screen player) each get a history entry, so the system Back
@@ -736,7 +739,7 @@
     document.body.classList.add('route-' + section);
     document.body.classList.toggle('root-page', root);
     // on phones the bottom bar also stands for the pages reached from Your Library
-    const tab = root ? section : ['studio', 'blend', 'import', 'downloads', 'history', 'liked', 'saved', 'playlist'].includes(section) ? 'library' : null;
+    const tab = root ? section : ['studio', 'blend', 'import', 'downloads', 'history', 'stats', 'liked', 'saved', 'playlist'].includes(section) ? 'library' : null;
     $$('#mobile-nav a').forEach((a) => a.classList.toggle('active', a.getAttribute('href') === '#/' + tab));
     setAppTitle(section === 'home' ? greeting() : section === 'search' ? 'Search' : section === 'library' ? 'Your Library' : '');
     $$('.side-item').forEach((el) => el.classList.remove('active'));
@@ -1192,7 +1195,7 @@
   async function load(autoplay = true, seek = 0) {
     const t = cur();
     if (!t) return;
-    P.listened = 0; P.lastTime = 0; P.retried = false; P.ended = false;
+    P.listened = 0; P.lastTime = 0; P.retried = false; P.ended = false; P.npKey = null;
     if (autoplay) P.started = true;
     const token = ++P.loadToken;
     showNowPlaying();
@@ -1245,7 +1248,7 @@
     if (!t || P.listened < 3) return;
     const seconds = Math.round(P.listened);
     const skipped = !ended && seconds < Math.min(30, (t.duration || 60) * 0.5);
-    R.api('Played', { body: { track: t, seconds, skipped, context: P.context ? `${P.context.type}:${P.context.id || P.context.title || ''}` : null } }).catch(() => {});
+    R.api('Played', { keepalive: true, body: { track: t, seconds, skipped, client: R.client, context: P.context ? `${P.context.type}:${P.context.id || P.context.title || ''}` : null } }).catch(() => {});
     P.listened = 0;
   }
 
@@ -1311,7 +1314,7 @@
     if (audio.paused) audio.play().catch(R.fail); else audio.pause();
   };
 
-  P.stop = () => { audio.pause(); audio.removeAttribute('src'); P.started = false; syncTrackShown(); R.closeFull?.(); R.immersive?.close(); };
+  P.stop = () => { if (P.npKey) { P.npKey = null; R.api('Scrobbles/NowPlaying', { method: 'DELETE' }).catch(() => {}); } audio.pause(); audio.removeAttribute('src'); P.started = false; syncTrackShown(); R.closeFull?.(); R.immersive?.close(); };
 
   P.playNext = (tracks) => {
     if (!cur()) return P.playTracks(tracks, 0);
@@ -1540,7 +1543,15 @@
       try { navigator.mediaSession.setPositionState({ duration: d, position: Math.min(t, d), playbackRate: 1 }); } catch { /* ignore */ }
     }
   });
-  audio.addEventListener('playing', () => { P.fails = 0; });
+  audio.addEventListener('playing', () => {
+    P.fails = 0;
+    // Tell the scrobbler what's on (shown on the Stats page and to other apps); once per track.
+    const t = cur();
+    if (t && !P.npKey) {
+      P.npKey = t.key || t.videoId || t.itemId || t.title;
+      R.api('Scrobbles/NowPlaying', { body: { track: t } }).catch(() => {});
+    }
+  });
   audio.addEventListener('error', async () => {
     const t = cur();
     if (!t || !audio.getAttribute('src')) return;
@@ -2125,6 +2136,7 @@
     '-',
     ...(R.isMobile() ? [
       { label: 'Explore', icon: 'explore', action: () => R.go('#/explore') },
+      { label: 'Your stats', icon: 'graph', action: () => R.go('#/stats') },
       { label: 'Recently played', icon: 'history', action: () => R.go('#/history') },
       R.state.me.canDownload || R.state.me.isAdmin ? { label: 'Downloads', icon: 'download', action: () => R.go('#/downloads') } : null,
       '-',

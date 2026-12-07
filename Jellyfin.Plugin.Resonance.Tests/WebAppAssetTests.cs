@@ -50,7 +50,7 @@ public class WebAppAssetTests
         using var s = typeof(WebAppController).Assembly.GetManifestResourceStream("Jellyfin.Plugin.Resonance.Web.index.html");
         using var r = new System.IO.StreamReader(s!);
         var result = WebAppController.VersionAssetUrls(r.ReadToEnd(), "t");
-        foreach (var f in new[] { "app.css", "app.js", "views.js" })
+        foreach (var f in new[] { "app.css", "app.js", "views.js", "stats.js" })
         {
             Assert.Contains(f + "?v=t", result, StringComparison.Ordinal);
         }

@@ -5,6 +5,7 @@ using Jellyfin.Plugin.Resonance.Data;
 using Jellyfin.Plugin.Resonance.Library;
 using Jellyfin.Plugin.Resonance.Models;
 using Jellyfin.Plugin.Resonance.Playlists;
+using Jellyfin.Plugin.Resonance.Scrobbling;
 using Jellyfin.Plugin.Resonance.Streaming;
 using Jellyfin.Plugin.Resonance.YouTubeMusic;
 using MediaBrowser.Controller.Entities;
@@ -60,6 +61,9 @@ public sealed class PlayedBody
 
     /// <summary>Gets or sets the play context (e.g. "playlist:…", "radio:…").</summary>
     public string? Context { get; set; }
+
+    /// <summary>Gets or sets which Resonance app played it ("web", "desktop", "android", …).</summary>
+    public string? Client { get; set; }
 }
 
 /// <summary>"Your Library": saved tracks, albums, followed artists, likes and history.</summary>
@@ -73,6 +77,7 @@ public sealed class LibraryController : ResonanceControllerBase
     private readonly YtMusicClient _yt;
     private readonly ILibraryManager _libraryManager;
     private readonly IUserDataManager _userDataManager;
+    private readonly ScrobbleStore _scrobbles;
 
     /// <summary>Initializes a new instance of the <see cref="LibraryController"/> class.</summary>
     /// <param name="store">Store.</param>
@@ -82,8 +87,10 @@ public sealed class LibraryController : ResonanceControllerBase
     /// <param name="yt">YT Music.</param>
     /// <param name="libraryManager">Library manager.</param>
     /// <param name="userDataManager">User data manager.</param>
-    public LibraryController(UserDataStore store, StreamingLibraryService streaming, LocalLibraryService local, PlaylistService playlists, YtMusicClient yt, ILibraryManager libraryManager, IUserDataManager userDataManager)
+    /// <param name="scrobbles">Scrobble store.</param>
+    public LibraryController(UserDataStore store, StreamingLibraryService streaming, LocalLibraryService local, PlaylistService playlists, YtMusicClient yt, ILibraryManager libraryManager, IUserDataManager userDataManager, ScrobbleStore scrobbles)
     {
+        _scrobbles = scrobbles;
         _store = store;
         _streaming = streaming;
         _local = local;
@@ -388,6 +395,14 @@ public sealed class LibraryController : ResonanceControllerBase
 
             return true;
         }).ConfigureAwait(false);
+
+        if (!body.Skipped && ScrobbleStore.Qualifies(t.Duration, body.Seconds) && t.Artists.Count > 0)
+        {
+            var client = body.Client is { Length: > 0 and <= 32 } c && c.All(ch => char.IsAsciiLetterOrDigit(ch) || ch is '-' or '_') ? c.ToLowerInvariant() : "web";
+            var s = ScrobblesController.FromTrack(t, "resonance:" + client);
+            s.PlayedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds() - Math.Max(0, body.Seconds);
+            _scrobbles.Add(user.Id, s, body.Seconds);
+        }
 
         if (!body.Skipped && t.ItemId is { } id && _libraryManager.GetItemById(id) is { } item)
         {

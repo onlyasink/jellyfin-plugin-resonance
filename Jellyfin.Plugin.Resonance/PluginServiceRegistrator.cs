@@ -4,6 +4,7 @@ using Jellyfin.Plugin.Resonance.Downloads;
 using Jellyfin.Plugin.Resonance.Import;
 using Jellyfin.Plugin.Resonance.Library;
 using Jellyfin.Plugin.Resonance.Playlists;
+using Jellyfin.Plugin.Resonance.Scrobbling;
 using Jellyfin.Plugin.Resonance.Streaming;
 using Jellyfin.Plugin.Resonance.YouTubeMusic;
 using MediaBrowser.Controller;
@@ -42,6 +43,8 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<ImportService>();
         serviceCollection.AddSingleton<DownloadService>();
         serviceCollection.AddHostedService(sp => sp.GetRequiredService<DownloadService>());
+        serviceCollection.AddSingleton<ScrobbleStore>();
+        serviceCollection.AddHostedService<JellyfinPlaybackRecorder>();
         // Jellyfin's ChannelManager receives IEnumerable<IChannel> from DI. TryAddEnumerable avoids a
         // duplicate registration should the host also auto-register exported channel types.
         serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IChannel, ResonanceChannel>());

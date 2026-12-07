@@ -15,6 +15,7 @@ public sealed class WebAppController : ResonanceControllerBase
         ["app.js"] = "text/javascript; charset=utf-8",
         ["app.css"] = "text/css; charset=utf-8",
         ["views.js"] = "text/javascript; charset=utf-8",
+        ["stats.js"] = "text/javascript; charset=utf-8",
         ["icon.png"] = "image/png",
         ["manifest.json"] = "application/manifest+json",
     };
@@ -32,7 +33,7 @@ public sealed class WebAppController : ResonanceControllerBase
     /// <param name="tag">Build tag.</param>
     /// <returns>The page with versioned asset URLs.</returns>
     public static string VersionAssetUrls(string html, string tag)
-        => Regex.Replace(html, "(href|src)=\"(app\\.css|app\\.js|views\\.js|manifest\\.json)\"", m => $"{m.Groups[1].Value}=\"{m.Groups[2].Value}?v={tag}\"");
+        => Regex.Replace(html, "(href|src)=\"(app\\.css|app\\.js|views\\.js|stats\\.js|manifest\\.json)\"", m => $"{m.Groups[1].Value}=\"{m.Groups[2].Value}?v={tag}\"");
 
     private static string? ReadResource(string file)
     {

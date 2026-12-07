@@ -20,6 +20,10 @@
     <PackageReference Include="Jellyfin.Model" Version="$(JellyfinVersion)">
       <ExcludeAssets>runtime</ExcludeAssets>
     </PackageReference>
+    <!-- Jellyfin ships Microsoft.Data.Sqlite and the native SQLite library; compile against it, use the host's copy. -->
+    <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="10.0.0">
+      <ExcludeAssets>runtime;native</ExcludeAssets>
+    </PackageReference>
   </ItemGroup>
 
   <ItemGroup>
