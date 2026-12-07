@@ -1189,6 +1189,7 @@
     if (t.streamUrl && !force && Date.now() - (t._urlAt || 0) < 6 * 3600e3) return t.streamUrl;
     const [a] = await R.api('Annotate', { body: { tracks: [t] } });
     Object.assign(t, { streamUrl: a.streamUrl, liked: a.liked, saved: a.saved, downloaded: a.downloaded, _urlAt: Date.now() });
+    if (!t.streamUrl) throw new Error(t.source === 'local' ? 'its file isn\'t on the server any more' : 'it isn\'t available');
     return t.streamUrl;
   }
 

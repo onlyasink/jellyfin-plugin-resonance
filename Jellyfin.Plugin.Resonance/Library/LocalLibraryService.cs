@@ -24,6 +24,7 @@ public sealed class LocalLibraryService : IDisposable
     private Dictionary<string, List<IndexEntry>>? _index;
     private Dictionary<string, List<IndexEntry>>? _titleIndex;
     private DateTime _indexBuilt = DateTime.MinValue;
+    private bool _indexDirty;
 
     /// <summary>Initializes a new instance of the <see cref="LocalLibraryService"/> class.</summary>
     /// <param name="libraryManager">Library manager.</param>
@@ -437,7 +438,7 @@ public sealed class LocalLibraryService : IDisposable
             candidates.AddRange(byTitle);
         }
 
-        (IndexEntry Entry, int Score)? best = null;
+        var scored = new List<(IndexEntry Entry, int Score)>();
         var srcVersion = TextMatch.VersionTags(title);
         foreach (var c in candidates.DistinctBy(c => c.Id))
         {
@@ -469,29 +470,61 @@ public sealed class LocalLibraryService : IDisposable
                 score -= 25;
             }
 
-            if (best is null || score > best.Value.Score)
+            var rounded = (int)Math.Round(Math.Clamp(score, 0, 100));
+            if (rounded >= 70)
             {
-                best = (c, (int)Math.Round(Math.Clamp(score, 0, 100)));
+                scored.Add((c, rounded));
             }
         }
 
-        if (best is null || best.Value.Score < 70)
+        // the best match whose file is still there: the index can trail behind deletions and moves
+        foreach (var (entry, score) in scored.OrderByDescending(x => x.Score))
         {
-            return null;
+            if (_libraryManager.GetItemById(entry.Id) is not AudioItem item || !HasFile(item))
+            {
+                continue;
+            }
+
+            if (user is not null && !item.IsVisible(user))
+            {
+                continue;
+            }
+
+            return (item, score);
         }
 
-        if (_libraryManager.GetItemById(best.Value.Entry.Id) is not AudioItem item)
-        {
-            return null;
-        }
-
-        if (user is not null && !item.IsVisible(user))
-        {
-            return null;
-        }
-
-        return (item, best.Value.Score);
+        return null;
     }
+
+    /// <summary>Whether a library song's file is still on disk (Jellyfin keeps an item until the next scan).</summary>
+    /// <param name="item">Item.</param>
+    /// <returns>True when the file exists, or the item isn't a file.</returns>
+    public static bool HasFile(BaseItem item)
+    {
+        if (item.SourceType != SourceType.Library || string.IsNullOrEmpty(item.Path) || item.IsShortcut)
+        {
+            return true;
+        }
+
+        try
+        {
+            return item.Path.Contains("://", StringComparison.Ordinal) || File.Exists(item.Path);
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>The library song saved as <paramref name="id"/>, if it and its file still exist.</summary>
+    /// <param name="id">Item id.</param>
+    /// <returns>The item, or null.</returns>
+    public AudioItem? GetPlayable(Guid id)
+        => _libraryManager.GetItemById(id) is AudioItem a && HasFile(a) ? a : null;
 
     /// <summary>Finds a local copy of a remote track.</summary>
     /// <param name="t">Track.</param>
@@ -504,7 +537,8 @@ public sealed class LocalLibraryService : IDisposable
     {
         lock (_indexLock)
         {
-            if (_index is not null && DateTime.UtcNow - _indexBuilt < TimeSpan.FromMinutes(30))
+            var age = DateTime.UtcNow - _indexBuilt;
+            if (_index is not null && age < TimeSpan.FromMinutes(30) && !(_indexDirty && age > TimeSpan.FromSeconds(20)))
             {
                 return _index;
             }
@@ -528,6 +562,7 @@ public sealed class LocalLibraryService : IDisposable
             _index = idx;
             _titleIndex = tidx;
             _indexBuilt = DateTime.UtcNow;
+            _indexDirty = false;
             _logger.LogDebug("Built local match index with {Count} keys in {Ms} ms", idx.Count, sw.ElapsedMilliseconds);
             return idx;
         }
@@ -549,11 +584,8 @@ public sealed class LocalLibraryService : IDisposable
         {
             lock (_indexLock)
             {
-                // rebuild lazily (but not more often than every few seconds during scans)
-                if (DateTime.UtcNow - _indexBuilt > TimeSpan.FromSeconds(20))
-                {
-                    _index = null;
-                }
+                // rebuilt on next use, but not more often than every 20 seconds while a scan adds songs
+                _indexDirty = true;
             }
         }
     }

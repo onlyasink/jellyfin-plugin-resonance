@@ -337,8 +337,17 @@ public sealed class StreamingLibraryService
             var t = tracks[i];
             if (t.Source == "local" && t.ItemId is { } id)
             {
-                result[i] = id;
-                continue;
+                if (_local.GetPlayable(id) is not null)
+                {
+                    result[i] = id;
+                    continue;
+                }
+
+                if (_local.FindLocalCopy(t, user) is { } moved)
+                {
+                    result[i] = moved.Id;
+                    continue;
+                }
             }
 
             if (preferLocal && _local.FindLocalCopy(t, user) is { } local)
@@ -402,10 +411,29 @@ public sealed class StreamingLibraryService
         {
             if (t.Source == "local" && t.ItemId is { } id)
             {
-                t.Liked = localData is not null && localData.TryGetValue(id, out var ud) && ud.IsFavorite;
-                t.Saved = true;
-                t.Downloaded = true;
-                t.StreamUrl = LocalStreamUrl(id);
+                if (_local.GetPlayable(id) is not null)
+                {
+                    t.Liked = localData is not null && localData.TryGetValue(id, out var ud) && ud.IsFavorite;
+                    t.Saved = true;
+                    t.Downloaded = true;
+                    t.StreamUrl = LocalStreamUrl(id);
+                    continue;
+                }
+
+                // the file was moved, renamed, re-imported or deleted since this song was saved:
+                // play the song as it is now in the library, or stream it, rather than a link to nothing
+                if (_local.FindLocalCopy(t, user) is { } moved)
+                {
+                    t.Liked = localData is not null && localData.TryGetValue(id, out var ud) && ud.IsFavorite;
+                    t.Saved = true;
+                    t.Downloaded = true;
+                    t.StreamUrl = LocalStreamUrl(moved.Id);
+                    continue;
+                }
+
+                t.Downloaded = false;
+                t.StreamUrl = YtDlpService.IsValidVideoId(t.VideoId) ? _signer.RelativeUrl(t.VideoId!, TimeSpan.FromHours(12)) : null;
+                _logger.LogInformation("{Title} is no longer in the library ({Id}){Fallback}", t.Title, id, t.StreamUrl is null ? string.Empty : "; streaming it instead");
                 continue;
             }
 
