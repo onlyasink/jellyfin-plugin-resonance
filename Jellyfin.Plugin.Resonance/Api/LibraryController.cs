@@ -64,6 +64,9 @@ public sealed class PlayedBody
 
     /// <summary>Gets or sets which Resonance app played it ("web", "desktop", "android", …).</summary>
     public string? Client { get; set; }
+
+    /// <summary>Gets or sets when the listen ended, in Unix seconds, for plays reported late (the apps queue them while offline). Unset means now.</summary>
+    public long? PlayedAt { get; set; }
 }
 
 /// <summary>"Your Library": saved tracks, albums, followed artists, likes and history.</summary>
@@ -373,9 +376,12 @@ public sealed class LibraryController : ResonanceControllerBase
     {
         var user = CurrentUser;
         var t = body.Track;
+        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        // a late report keeps its own time, if it's believable: not in the future, and not older than 30 days
+        var ended = body.PlayedAt is { } at && at <= now + 60 && at >= now - (30 * 86400) ? Math.Min(at, now) : now;
         await _store.UpdateAsync(user.Id, d =>
         {
-            d.History.Add(new PlayEvent
+            var ev = new PlayEvent
             {
                 Key = t.Key,
                 VideoId = t.VideoId,
@@ -387,7 +393,16 @@ public sealed class LibraryController : ResonanceControllerBase
                 Seconds = body.Seconds,
                 Skipped = body.Skipped,
                 Context = body.Context,
-            });
+                PlayedAt = DateTimeOffset.FromUnixTimeSeconds(ended).UtcDateTime,
+            };
+            // the history is oldest first; a late report goes in its place
+            var i = d.History.Count;
+            while (i > 0 && d.History[i - 1].PlayedAt > ev.PlayedAt)
+            {
+                i--;
+            }
+
+            d.History.Insert(i, ev);
             if (d.History.Count > 5000)
             {
                 d.History.RemoveRange(0, d.History.Count - 5000);
@@ -400,7 +415,7 @@ public sealed class LibraryController : ResonanceControllerBase
         {
             var client = body.Client is { Length: > 0 and <= 32 } c && c.All(ch => char.IsAsciiLetterOrDigit(ch) || ch is '-' or '_') ? c.ToLowerInvariant() : "web";
             var s = ScrobblesController.FromTrack(t, "resonance:" + client);
-            s.PlayedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds() - Math.Max(0, body.Seconds);
+            s.PlayedAt = ended - Math.Max(0, body.Seconds);
             _scrobbles.Add(user.Id, s, body.Seconds);
         }
 
