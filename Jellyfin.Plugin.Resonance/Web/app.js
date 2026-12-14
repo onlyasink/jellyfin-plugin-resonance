@@ -507,6 +507,7 @@
     { id: 'ember', name: 'Ember', seed: { h: 42, c: 0.16 } },
     { id: 'gold', name: 'Gold', seed: { h: 85, c: 0.13 } },
     { id: 'mono', name: 'Mono', desc: 'Black and white', seed: { h: 250, c: 0 } },
+    { id: 'custom', name: 'Custom', desc: 'Make Resonance yours', custom: true, seed: { h: 310, c: 0.17 } },
     { id: 'skyline', name: 'Skyline', desc: 'Square glass over photos, from aquahuskywx.me', style: 'skyline', seed: { h: 50, c: 0.17 } },
   ];
   // aquahuskywx.me's sky colours (lib/theme-utils.ts there), offered as Skyline's accent
@@ -572,6 +573,11 @@
   let accentFor = null, skyTimer = 0;
   const DEFAULT_ACCENT = '#ff7828';
   const hexRgb = (hex) => { const n = parseInt(String(hex).replace('#', ''), 16) || 0; return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+  const customThemeSeed = () => {
+    const [r, g, b] = hexRgb(R.theme.prefs.customColor || '#e58cff');
+    const [, a, bb] = toOklab(r, g, b);
+    return { h: (Math.atan2(bb, a) * 180 / Math.PI + 360) % 360, c: Math.min(0.2, Math.hypot(a, bb)) };
+  };
   // Accent text and icons sit on near-black glass, so a custom colour too dark to read there is lifted (same hue)
   const readableAccent = (hex) => {
     const rgb = hexRgb(hex);
@@ -609,7 +615,12 @@
   R.theme.follow = (t) => {
     const def = themeDef();
     if (def.style) { applyWallpaper(t); applyAccent(t); }
-    if (!def.dynamic) { if (seedFor !== def.id) { seedFor = def.id; applySeed(def.seed); } return; }
+    if (!def.dynamic) {
+      const seed = def.custom ? customThemeSeed() : def.seed;
+      const key = def.custom ? `${def.id}:${R.theme.prefs.customColor || '#e58cff'}` : def.id;
+      if (seedFor !== key) { seedFor = key; applySeed(seed); }
+      return;
+    }
     if (!t) { seedFor = null; return applySeed(DEFAULT_SEED); }
     const url = t.thumbnail || null;
     if (!url) { seedFor = null; return applySeed({ h: hashHue(t.title), c: 0.1 }); } // matches the placeholder cover
@@ -629,7 +640,7 @@
     R.theme.follow(R.player?.current());
   };
   applyStyle();
-  applySeed(themeDef().seed || DEFAULT_SEED);
+  applySeed(themeDef().custom ? customThemeSeed() : themeDef().seed || DEFAULT_SEED);
   if (themeDef().style) { applyWallpaper(null); applyAccent(null); }
 
   // Fluent's "Reveal" (Skyline, mouse only): borders light up as the pointer comes within reach, before it's over them,
@@ -2084,11 +2095,12 @@
     const swatch = (t) => {
       if (t.dynamic) return '<span class="sw sw-art"><i></i><i></i><i></i></span>';
       if (t.style === 'skyline') return '<span class="sw sw-sky"><b>Resonance</b></span>';
-      const { h, c } = t.seed;
+      const { h, c } = t.custom ? customThemeSeed() : t.seed;
       const k = c < 0.02 ? 0 : 1;
       return `<span class="sw" style="background:oklch(0.2 ${0.012 * k} ${h})"><i style="background:oklch(0.84 ${Math.min(c, 0.17)} ${h})"></i><i style="background:oklch(0.4 ${Math.min(c, 0.11)} ${h})"></i><i style="background:oklch(0.34 ${Math.min(c, 0.045)} ${h})"></i></span>`;
     };
     const m = R.modal(`<h2>Theme</h2><div class="theme-grid">${R.THEMES.map((t) => `<button type="button" class="theme-card" data-id="${t.id}">${swatch(t)}<span class="tn">${esc(t.name)}</span>${t.desc ? `<span class="td">${esc(t.desc)}</span>` : ''}</button>`).join('')}</div>
+      <div class="custom-theme-opts"><div class="label">Signature colour</div><label class="pill custom-color-chip"><span class="dot"></span>Choose a colour<input type="color" aria-label="Custom theme colour"></label></div>
       <div class="wall-opts"><div class="label">Accent</div><div class="accent-opts">
         <div class="chips accent-mode">
           <button type="button" class="pill" data-accent="artwork">${R.icon('music')}Artwork colours</button>
@@ -2106,6 +2118,16 @@
     const sync = () => {
       $$('.theme-card', m).forEach((b) => b.classList.toggle('active', b.dataset.id === R.theme.prefs.theme));
       m.querySelector('.wall-opts').classList.toggle('hidden', !themeDef().style);
+      m.querySelector('.custom-theme-opts').classList.toggle('hidden', !themeDef().custom);
+      const themePicker = m.querySelector('.custom-color-chip input');
+      themePicker.value = R.theme.prefs.customColor || '#e58cff';
+      m.querySelector('.custom-color-chip .dot').style.background = themePicker.value;
+      const sw = m.querySelector('.theme-card[data-id="custom"] .sw');
+      const { h, c } = customThemeSeed();
+      sw.style.background = `oklch(0.2 0.012 ${h})`;
+      sw.children[0].style.background = `oklch(0.84 ${Math.min(c, 0.17)} ${h})`;
+      sw.children[1].style.background = `oklch(0.4 ${Math.min(c, 0.11)} ${h})`;
+      sw.children[2].style.background = `oklch(0.34 ${Math.min(c, 0.045)} ${h})`;
       $$('[data-wall]', m).forEach((b) => b.classList.toggle('active', b.dataset.wall === wallMode()));
       $$('[data-accent]', m).forEach((b) => b.classList.toggle('active', b.dataset.accent === (R.theme.prefs.accent || 'hot')));
       const custom = R.theme.prefs.accentColor || DEFAULT_ACCENT;
@@ -2113,6 +2135,10 @@
       m.querySelector('.accent-mode .dot').style.background = `rgb(${readableAccent(custom).join(',')})`;
     };
     const picker = m.querySelector('.accent-mode input[type=color]');
+    m.querySelector('.custom-color-chip input').oninput = (e) => {
+      R.theme.set({ theme: 'custom', customColor: e.currentTarget.value });
+      sync();
+    };
     m.querySelector('.accent-opts').onclick = (e) => {
       const b = e.target.closest('[data-accent]');
       if (!b) return;
