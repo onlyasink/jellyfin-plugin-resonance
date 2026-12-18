@@ -644,6 +644,11 @@ body.is-playing .tr.playing:not(:hover) .num::after { animation: eq 0.9s ease-in
   .mobile-nav a.active { color: var(--on-surface); }
   .mobile-nav a.active .ind { color: var(--on-secondary-container); }
   .mobile-nav a.active .ind::before { transform: none; opacity: 1; }
+  /* Search sits apart from the tabs in wave.form; elsewhere the four keep their order in one bar */
+  .mobile-nav .m-tabs { display: contents; }
+  .mobile-nav .m-search { order: 1; }
+  .mobile-nav .m-lib { order: 2; }
+  .mobile-nav #m-create { order: 3; }
   .mobile-nav a:active .ind::before, .mobile-nav button:active .ind::before { opacity: .6; transform: none; }
 
   /* mini player: a floating card above the navigation bar */
@@ -1201,3 +1206,361 @@ body.no-track #btn-immersive { opacity: .45; pointer-events: none; }
   .st-row .icon-btn { opacity: 1; }
   .st-settings .field .row { flex-wrap: wrap; }
 }
+
+/* ---------- wave.form: the look of the wave.form apps. Ink black, warm paper text and one signal colour, set in Nexys
+   Sans (Display for titles, Text for reading, the plain cut for controls). Floating chrome — the player, the tab bar,
+   toolbar buttons, menus — is liquid glass: frosted, lit at its rim and, in Chromium, bending what's behind it at the
+   edges like a lens (an SVG filter app.js adds; data-glass=lens). Fonts ship with the plugin. */
+@font-face { font-family: "Nexys Sans"; src: url(fonts/nexys-sans.woff2) format("woff2"); font-weight: 400 700; font-stretch: 75% 125%; font-style: normal; font-display: swap; }
+@font-face { font-family: "Nexys Sans"; src: url(fonts/nexys-sans-italic.woff2) format("woff2"); font-weight: 400 700; font-stretch: 75% 125%; font-style: italic; font-display: swap; }
+@font-face { font-family: "Nexys Sans Display"; src: url(fonts/nexys-sans-display.woff2) format("woff2"); font-weight: 400 700; font-stretch: 75% 125%; font-style: normal; font-display: swap; }
+@font-face { font-family: "Nexys Sans Display"; src: url(fonts/nexys-sans-display-italic.woff2) format("woff2"); font-weight: 400 700; font-stretch: 75% 125%; font-style: italic; font-display: swap; }
+@font-face { font-family: "Nexys Sans Text"; src: url(fonts/nexys-sans-text.woff2) format("woff2"); font-weight: 400 700; font-stretch: 75% 125%; font-style: normal; font-display: swap; }
+@font-face { font-family: "Nexys Sans Text"; src: url(fonts/nexys-sans-text-italic.woff2) format("woff2"); font-weight: 400 700; font-stretch: 75% 125%; font-style: italic; font-display: swap; }
+
+:root[data-theme=waveform] {
+  --wf-accent: 255 107 61;                              /* "r g b", set by app.js from the chosen signal colour */
+  --ink: #0C0C10; --ink-2: #121116; --ink-3: #18171C; --ink-4: #1C1B21; --ink-5: #26252B; --hair: #1F1E24;
+  --paper: #F4F2EE; --paper-2: #C9C7C2; --paper-3: #A9A7A2;
+  --wf-sys: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --wf-ui: "Nexys Sans", var(--wf-sys);
+  --wf-text: "Nexys Sans Text", var(--wf-sys);
+  --wf-display: "Nexys Sans Display", var(--wf-sys);
+
+  /* liquid glass */
+  --glass-tint: rgba(44, 43, 50, .55);
+  --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, .025) 42%, rgba(255, 255, 255, 0) 58%, rgba(255, 255, 255, .045));
+  --glass-glint: radial-gradient(90% 70% at 22% -12%, rgba(255, 255, 255, .16), transparent 62%);
+  --glass-edge: inset 0 1px 0 rgba(255, 255, 255, .2), inset 0 -1px 0 rgba(255, 255, 255, .05), inset 0 0 14px rgba(255, 255, 255, .035);
+  --glass-drop: 0 10px 30px rgba(0, 0, 0, .38), 0 1px 3px rgba(0, 0, 0, .3);
+  --glass-blur: blur(14px) saturate(1.8) brightness(1.06);
+  --glass-rim: linear-gradient(140deg, rgba(255, 255, 255, .5), rgba(255, 255, 255, .1) 28%, rgba(255, 255, 255, .02) 55%, rgba(255, 255, 255, .14) 82%, rgba(255, 255, 255, .34));
+
+  --primary: rgb(var(--wf-accent)); --on-primary: var(--ink);
+  --primary-container: rgb(var(--wf-accent) / .2); --on-primary-container: color-mix(in srgb, rgb(var(--wf-accent)) 40%, var(--paper));
+  --secondary-container: rgba(244, 242, 238, .1); --on-secondary-container: var(--paper);
+  --tertiary: #8B7CFF; --tertiary-container: #2B3A67; --on-tertiary-container: var(--paper);
+  --error: #FF6E6E; --error-container: #4A1C1C;
+  --surface-lowest: var(--ink); --surface: var(--ink); --surface-low: var(--ink-2);
+  --surface-container: var(--ink-3); --surface-high: var(--ink-4); --surface-highest: var(--ink-5);
+  --on-surface: var(--paper); --on-surface-variant: var(--paper-3);
+  --outline: #5A5860; --outline-variant: #2A2930;
+  --inverse-surface: var(--paper); --inverse-on-surface: var(--ink);
+  --hover: rgba(244, 242, 238, .06); --pressed: rgba(244, 242, 238, .11);
+  --r-xs: 4px; --r-sm: 8px; --r-md: 10px; --r-lg: 14px; --r-lgi: 14px; --r-xl: 22px; --r-xli: 28px;
+  font-family: var(--wf-text);
+  background: var(--ink);
+}
+:root[data-theme=waveform] body { background: transparent; font-family: var(--wf-text); }
+:root[data-theme=waveform] :is(button, input, select, textarea) { font-family: var(--wf-ui); }
+:root[data-theme=waveform] ::selection { background: rgb(var(--wf-accent) / .35); color: var(--paper); }
+/* a low glow of the signal colour in the corners: the glass has something to catch even over ink */
+:root[data-theme=waveform] body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(52% 46% at 88% -8%, rgb(var(--wf-accent) / .15), transparent 72%),
+    radial-gradient(46% 40% at -6% 108%, rgb(var(--wf-accent) / .08), transparent 70%);
+}
+
+/* type */
+:root[data-theme=waveform] :is(h1, h2, h3, .page-header h1, h2.section, .modal h2, .top-result .t, .empty h3, .login-card h1, .brand, .m-title, .fp-title, .imm-title, .card .art .gen, .card.category .t, .st-head h1, .st-tile .v, .stats div b) {
+  font-family: var(--wf-display); font-stretch: 100%;
+}
+:root[data-theme=waveform] h1 { letter-spacing: -.012em; }
+:root[data-theme=waveform] .page-header h1 { font-weight: 700; letter-spacing: -.03em; font-stretch: 92%; }
+:root[data-theme=waveform] h2.section { font-size: 22px; font-weight: 700; letter-spacing: -.018em; }
+:root[data-theme=waveform] h2.section a.more { font-family: var(--wf-ui); color: var(--primary); font-size: 15px; font-weight: 500; }
+:root[data-theme=waveform] h2.section a.more:hover { color: color-mix(in srgb, var(--primary) 75%, white); }
+:root[data-theme=waveform] :is(.pill, .btn, .tonal-btn, .nav-panel a, .lib-links a, .lib-head a, .mobile-nav, .right-tabs, .menu, .tr .num, .progress, .fp-times, .imm-times, .toast, .page-header .kind, .label, .field label, .status) { font-family: var(--wf-ui); }
+:root[data-theme=waveform] :is(.progress span, .fp-times, .imm-times, .tr .end .dur, .tr .num) { font-variant-numeric: tabular-nums; }
+:root[data-theme=waveform] .page-header .kind, :root[data-theme=waveform] .fp-ctx .k { letter-spacing: .08em; font-weight: 500; }
+
+/* ---------- liquid glass */
+:root[data-theme=waveform] :is(.player, .m-tabs, .m-search, .icon-btn.round, [id=user-btn], .search-box, .m-back, .fp-head .icon-btn, .fp-actions .tonal-btn, .imm-head .imm-btn, .imm-tabs, .glass) {
+  background: var(--glass-glint), var(--glass-sheen), var(--glass-tint);
+  box-shadow: var(--glass-edge), var(--glass-drop);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  border: 0; isolation: isolate;
+}
+/* the rim: a hairline lit from the top left, a 1px ring cut out of a gradient */
+:root[data-theme=waveform] :is(.player, .m-tabs, .m-search, .icon-btn.round, [id=user-btn], .search-box, .m-back, .fp-head .icon-btn, .fp-actions .tonal-btn, .imm-head .imm-btn, .imm-tabs, .glass, .menu, .modal, .suggestions, .toast)::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 2;
+  background: var(--glass-rim);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+:root[data-theme=waveform] :is([id=user-btn], .m-back, .fp-actions .tonal-btn, .modal) { position: relative; }
+/* lens refraction where the browser can filter the backdrop through SVG (Chromium) */
+:root[data-theme=waveform][data-glass=lens] :is(.m-search, .icon-btn.round, [id=user-btn], .m-back, .fp-head .icon-btn, .imm-head .imm-btn) {
+  -webkit-backdrop-filter: blur(4px) url(#wf-lens) saturate(1.7) brightness(1.08); backdrop-filter: blur(4px) url(#wf-lens) saturate(1.7) brightness(1.08);
+}
+:root[data-theme=waveform][data-glass=lens] :is(.player, .m-tabs, .search-box, .fp-actions .tonal-btn, .imm-tabs) {
+  -webkit-backdrop-filter: blur(10px) url(#wf-lens-wide) saturate(1.8) brightness(1.06); backdrop-filter: blur(10px) url(#wf-lens-wide) saturate(1.8) brightness(1.06);
+}
+/* glass reacts to a press: it swells a little, like a drop */
+:root[data-theme=waveform] :is(.m-search, .icon-btn.round, [id=user-btn], .m-back, .fp-head .icon-btn, .fp-actions .tonal-btn, .imm-head .imm-btn) {
+  transition: transform var(--dur) var(--spring-fast), background var(--dur-fast), color var(--dur-fast);
+}
+:root[data-theme=waveform] :is(.m-search, .icon-btn.round, [id=user-btn], .m-back, .fp-head .icon-btn, .fp-actions .tonal-btn, .imm-head .imm-btn):active { transform: scale(1.08); }
+:root[data-theme=waveform] :is(.icon-btn.round, [id=user-btn], .m-back, .fp-head .icon-btn, .imm-head .imm-btn):hover {
+  background: radial-gradient(80% 80% at 50% 0%, rgba(255, 255, 255, .14), transparent 70%), var(--glass-glint), var(--glass-sheen), var(--glass-tint);
+  color: var(--paper);
+}
+/* menus, dialogs and snackbars are glass too, tinted deeper so text stays readable over anything */
+:root[data-theme=waveform] :is(.menu, .suggestions, .modal, .toast) {
+  background: var(--glass-glint), var(--glass-sheen), rgba(30, 29, 35, .8);
+  box-shadow: var(--glass-edge), 0 18px 50px rgba(0, 0, 0, .5);
+  -webkit-backdrop-filter: blur(28px) saturate(1.8); backdrop-filter: blur(28px) saturate(1.8);
+}
+:root[data-theme=waveform] .modal-back { background: rgba(6, 6, 9, .5); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+:root[data-theme=waveform] .menu { border-radius: var(--r-xl); padding: 8px; }
+:root[data-theme=waveform] .menu button { border-radius: var(--r-lg); }
+:root[data-theme=waveform] .modal { border-radius: var(--r-xli); }
+:root[data-theme=waveform] .toast { color: var(--paper); border-radius: var(--r-full); padding: 13px 20px; position: relative; }
+:root[data-theme=waveform] .toast.ok { box-shadow: var(--glass-edge), inset 0 0 0 1px rgb(var(--wf-accent) / .5), 0 18px 50px rgba(0, 0, 0, .5); }
+:root[data-theme=waveform] .toast.err { background: var(--glass-sheen), rgba(74, 28, 28, .85); }
+
+/* ---------- desktop layout: content on ink, the player floats over it as a glass capsule */
+:root[data-theme=waveform] { --player-h: 96px; --wf-float: 14px; }
+:root[data-theme=waveform] .app { grid-template-rows: 1fr; grid-template-areas: "side main right"; padding: 12px 12px 0; gap: 12px; }
+:root[data-theme=waveform] .sidebar { padding-bottom: calc(var(--player-h) + 4px); }
+:root[data-theme=waveform] .panel { background: var(--ink-2); border-radius: var(--r-xl); box-shadow: inset 0 0 0 1px var(--hair); }
+:root[data-theme=waveform] .main { background: transparent; border-radius: 0; }
+:root[data-theme=waveform] .view { padding-bottom: calc(var(--player-h) + 40px); }
+:root[data-theme=waveform] .rightbar { padding-bottom: calc(var(--player-h) + 4px); }
+:root[data-theme=waveform] .brand span { font-weight: 700; letter-spacing: -.02em; }
+:root[data-theme=waveform] .brand img { border-radius: 50%; }
+:root[data-theme=waveform] :is(.nav-panel a, .lib-links a) { font-weight: 500; }
+:root[data-theme=waveform] :is(.nav-panel a, .lib-links a)::before { background: rgba(244, 242, 238, .08); }
+:root[data-theme=waveform] :is(.nav-panel a.active, .lib-links a.active) { color: var(--primary); }
+:root[data-theme=waveform] .side-item.active { background: rgba(244, 242, 238, .08); }
+:root[data-theme=waveform] .side-item.active .t { color: var(--primary); }
+
+/* toolbar: transparent until content scrolls under it, then a soft scroll-edge blur that fades out downwards */
+:root[data-theme=waveform] .topbar, :root[data-theme=waveform] .topbar.scrolled { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-theme=waveform] .topbar::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; bottom: -26px; z-index: -1; pointer-events: none; opacity: 0;
+  background: linear-gradient(rgba(12, 12, 16, .82), rgba(12, 12, 16, .4) 60%, rgba(12, 12, 16, 0));
+  -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3);
+  -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent);
+  transition: opacity var(--dur) var(--ease-emph);
+}
+:root[data-theme=waveform] .topbar.scrolled::before { opacity: 1; }
+:root[data-theme=waveform] .icon-btn.round { width: 40px; height: 40px; color: var(--paper); }
+:root[data-theme=waveform] .search-box { height: 44px; color: var(--paper-2); }
+:root[data-theme=waveform] .search-box:hover { background: var(--glass-glint), var(--glass-sheen), rgba(56, 55, 62, .55); }
+:root[data-theme=waveform] .search-box:focus-within { box-shadow: var(--glass-edge), var(--glass-drop), inset 0 0 0 1.5px rgb(var(--wf-accent) / .85); color: var(--paper); }
+:root[data-theme=waveform] .search-box input::placeholder { color: var(--paper-3); }
+:root[data-theme=waveform] #user-btn { height: 44px; padding: 0 16px 0 4px; color: var(--paper); }
+:root[data-theme=waveform] #user-btn .avatar { background: var(--ink-5); color: var(--paper); }
+
+/* player capsule */
+:root[data-theme=waveform] .player {
+  position: fixed; z-index: 60; left: var(--wf-float); right: var(--wf-float); bottom: var(--wf-float); height: calc(var(--player-h) - var(--wf-float) - 4px);
+  border-radius: 999px; padding: 0 22px 0 12px; grid-template-columns: 30% 40% 30%;
+  transition: transform var(--dur) var(--spring), opacity var(--dur-fast);
+}
+:root[data-theme=waveform] .np-art { width: 54px; height: 54px; border-radius: 50%; background: var(--ink-5); box-shadow: 0 2px 8px rgba(0, 0, 0, .35); }
+:root[data-theme=waveform] .np-art:hover { border-radius: 30%; }
+:root[data-theme=waveform] .np-title { font-weight: 600; }
+:root[data-theme=waveform] .np-artist { color: var(--paper-2); }
+:root[data-theme=waveform] .player .icon-btn { color: var(--paper-2); }
+:root[data-theme=waveform] .player .icon-btn:hover { color: var(--paper); background: rgba(255, 255, 255, .08); }
+:root[data-theme=waveform] :is(.icon-btn.on, .icon-btn.liked, .badge) { color: var(--primary); }
+:root[data-theme=waveform] .play-btn { width: 44px; height: 44px; background: var(--paper); color: var(--ink); box-shadow: 0 4px 14px rgba(0, 0, 0, .35); }
+:root[data-theme=waveform] body.is-playing .play-btn { border-radius: 50%; }
+:root[data-theme=waveform] .buttons { gap: 10px; }
+:root[data-theme=waveform] .progress { color: var(--paper-2); gap: 12px; }
+:root[data-theme=waveform] .controls { gap: 0; }
+
+/* the waveform seek bar (app.js draws the bars) */
+:root[data-theme=waveform] .wavy { height: 26px; }
+:root[data-theme=waveform] .wavy.big { height: 48px; }
+.wavy.bars .played, .wavy.bars .rest { stroke-width: 3; stroke-linecap: round; fill: none; }
+.wavy.bars .played { stroke: var(--primary); }
+.wavy.bars .rest { stroke: rgba(244, 242, 238, .26); }
+.wavy.bars .knob { display: none; }
+
+/* sliders */
+:root[data-theme=waveform] input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 4px; background: linear-gradient(to right, var(--paper) var(--p), rgba(244, 242, 238, .2) var(--p)); }
+:root[data-theme=waveform] input[type=range]::-webkit-slider-thumb { width: 14px; height: 14px; border-radius: 50%; margin-top: -5px; background: var(--paper); box-shadow: 0 1px 4px rgba(0, 0, 0, .5); }
+:root[data-theme=waveform] input[type=range]:active::-webkit-slider-thumb { height: 18px; width: 18px; margin-top: -7px; }
+:root[data-theme=waveform] input[type=range]::-moz-range-track { height: 4px; background: rgba(244, 242, 238, .2); }
+:root[data-theme=waveform] input[type=range]::-moz-range-progress { height: 4px; background: var(--paper); }
+:root[data-theme=waveform] input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--paper); }
+
+/* ---------- buttons and chips */
+:root[data-theme=waveform] .pill { height: 34px; padding: 0 14px; border-radius: 17px; border: 0; background: var(--ink-4); font-weight: 500; }
+:root[data-theme=waveform] .pill:hover { background: var(--ink-5); }
+:root[data-theme=waveform] .pill.active { background: var(--primary); color: var(--ink); font-weight: 600; border-radius: 17px; }
+:root[data-theme=waveform] .btn { border-color: rgba(244, 242, 238, .22); font-weight: 600; }
+:root[data-theme=waveform] .btn.primary { background: var(--primary); color: var(--ink); }
+:root[data-theme=waveform] .btn.white { background: var(--paper); color: var(--ink); }
+:root[data-theme=waveform] .btn:active, :root[data-theme=waveform] .tonal-btn:active { border-radius: var(--r-full); }
+:root[data-theme=waveform] .tonal-btn { background: rgba(244, 242, 238, .1); color: var(--paper); }
+:root[data-theme=waveform] :is(.big-play, .card .fab, .quick .fab, .top-result .fab) { border-radius: 50%; background: var(--primary); color: var(--ink); box-shadow: 0 8px 22px rgb(var(--wf-accent) / .3), 0 4px 12px rgba(0, 0, 0, .35); }
+:root[data-theme=waveform] .big-play { width: 58px; height: 58px; }
+:root[data-theme=waveform] .big-play:hover { border-radius: 50%; }
+:root[data-theme=waveform] .action-bar .icon-btn { color: var(--paper-2); }
+:root[data-theme=waveform] :is(.input, .field input:not([type=checkbox]):not([type=radio]):not([type=range]), .field select, .field textarea, .login-card input) {
+  background: var(--ink-4); border: 0; border-radius: var(--r-lg); box-shadow: inset 0 0 0 1px var(--hair);
+}
+:root[data-theme=waveform] :is(.input, .field input, .field select, .field textarea, .login-card input):focus { background: var(--ink-5); box-shadow: inset 0 0 0 1.5px var(--primary); }
+:root[data-theme=waveform] .spinner { border-radius: 50% !important; animation: spin 1s linear infinite; background: conic-gradient(var(--primary), transparent 75%); -webkit-mask: radial-gradient(circle, transparent 55%, #000 57%); mask: radial-gradient(circle, transparent 55%, #000 57%); }
+:root[data-theme=waveform] .right-tabs button[data-tab] { border: 0; border-radius: 17px; background: var(--ink-4); }
+:root[data-theme=waveform] .right-tabs button.active { background: var(--paper); color: var(--ink); border-radius: 17px; }
+
+/* ---------- headers, cards, tiles and lists */
+:root[data-theme=waveform] .page-header { background: linear-gradient(transparent 0, color-mix(in oklch, var(--ink) 70%, transparent) 100%), var(--hdr, rgb(var(--wf-accent) / .3)); }
+:root[data-theme=waveform] .action-bar { background: linear-gradient(color-mix(in oklch, var(--hdr, rgb(var(--wf-accent) / .3)) 22%, transparent), transparent 220px); }
+:root[data-theme=waveform] .page-header .cover { border-radius: var(--r-xl); box-shadow: 0 24px 60px rgba(0, 0, 0, .5); }
+:root[data-theme=waveform] .card:hover { background: var(--ink-3); }
+:root[data-theme=waveform] .card .art, :root[data-theme=waveform] .card:hover .art { border-radius: var(--r-lg); background: var(--ink-4); }
+:root[data-theme=waveform] .card.artist .art { border-radius: 50%; }
+:root[data-theme=waveform] .card .t { font-weight: 600; }
+:root[data-theme=waveform] .card .s { color: var(--paper-3); }
+/* generated covers: a flat block of colour with one large disc, as in the mockups */
+:root[data-theme=waveform] .card .art .gen { background: var(--c, #2B3A67); font-weight: 700; letter-spacing: -.02em; overflow: hidden; color: var(--paper); }
+:root[data-theme=waveform] .card .art .gen::before { content: ""; position: absolute; width: 74%; aspect-ratio: 1; right: -20%; top: -20%; border-radius: 50%; background: color-mix(in oklch, var(--c, #2B3A67) 45%, var(--ink)); z-index: -1; }
+:root[data-theme=waveform] .card .art .gen { isolation: isolate; }
+:root[data-theme=waveform] .card .art .gen.with-img { background: linear-gradient(transparent 30%, rgba(0, 0, 0, .7)); }
+:root[data-theme=waveform] .card .art .gen.with-img::before { content: none; }
+:root[data-theme=waveform] .card.category { border-radius: var(--r-lg); background: var(--c, #2B3A67); isolation: isolate; }
+:root[data-theme=waveform] .card.category::after { content: ""; position: absolute; width: 64%; aspect-ratio: 1; right: -16%; bottom: -34%; border-radius: 50%; background: color-mix(in oklch, var(--c, #2B3A67) 40%, var(--ink)); z-index: -1; }
+:root[data-theme=waveform] .card.category:hover { border-radius: var(--r-lg); }
+:root[data-theme=waveform] .quick { background: var(--ink-3); border-radius: var(--r-md); }
+:root[data-theme=waveform] .quick:hover { background: var(--ink-4); border-radius: var(--r-md); }
+:root[data-theme=waveform] .quick .t { font-weight: 600; }
+:root[data-theme=waveform] :is(.box, .top-result, .st-tile, .st-chart) { background: var(--ink-3); box-shadow: inset 0 0 0 1px var(--hair); }
+:root[data-theme=waveform] .top-result:hover { background: var(--ink-4); border-radius: var(--r-xl); }
+:root[data-theme=waveform] .ph { background: linear-gradient(135deg, rgb(var(--wf-accent) / .5), #2B3A67); color: var(--paper); }
+:root[data-theme=waveform] .ph.liked { background: rgb(var(--wf-accent)); color: var(--ink); }
+:root[data-theme=waveform] .tr { border-radius: var(--r-md); }
+:root[data-theme=waveform] .tr:not(.head) { box-shadow: inset 0 -1px 0 var(--hair); }
+:root[data-theme=waveform] .tr:hover { background: var(--ink-3); }
+:root[data-theme=waveform] .tr.sel { background: rgb(var(--wf-accent) / .14); }
+:root[data-theme=waveform] .tr.head { background: var(--ink); border-bottom-color: var(--hair); }
+:root[data-theme=waveform] .tr.head:hover { background: var(--ink); }
+:root[data-theme=waveform] .tr.playing :is(.title-text, .t) { color: var(--primary); font-weight: 600; }
+:root[data-theme=waveform] .tr.playing .num { color: var(--primary); }
+:root[data-theme=waveform] .q-item.current { background: rgb(var(--wf-accent) / .12); }
+:root[data-theme=waveform] .review th { background: var(--ink); }
+:root[data-theme=waveform] .lyrics { font-family: var(--wf-display); font-weight: 700; letter-spacing: -.015em; }
+:root[data-theme=waveform] .lyrics p.cur { color: var(--paper); }
+:root[data-theme=waveform] .avatar { background: var(--ink-5); color: var(--paper); }
+:root[data-theme=waveform] .bar { background: rgba(244, 242, 238, .14); }
+
+/* login: a glass card over the glow */
+:root[data-theme=waveform] .login { background: radial-gradient(80% 60% at 50% -10%, rgb(var(--wf-accent) / .35), transparent 70%), radial-gradient(50% 40% at 10% 110%, rgba(139, 124, 255, .22), transparent 70%), var(--ink); }
+:root[data-theme=waveform] .login-card { background: var(--glass-glint), var(--glass-sheen), rgba(36, 35, 42, .55); -webkit-backdrop-filter: blur(30px) saturate(1.8); backdrop-filter: blur(30px) saturate(1.8); box-shadow: var(--glass-edge), 0 30px 80px rgba(0, 0, 0, .5); position: relative; }
+:root[data-theme=waveform] .login-logo { border-radius: 50%; }
+
+/* desktop full-window player */
+:root[data-theme=waveform] .immersive { background: var(--ink); }
+:root[data-theme=waveform] .imm-head .imm-btn { color: var(--paper); }
+:root[data-theme=waveform] .imm-tabs { padding: 4px; position: relative; }
+:root[data-theme=waveform] .imm-tabs button { font-family: var(--wf-ui); position: relative; z-index: 3; }
+:root[data-theme=waveform] .imm-tabs button.active { background: var(--paper); color: var(--ink); }
+:root[data-theme=waveform] .imm-controls .imm-play { background: var(--paper); color: var(--ink); }
+:root[data-theme=waveform] .imm-title { font-weight: 700; letter-spacing: -.02em; }
+:root[data-theme=waveform] .imm-btn.liked { color: var(--primary); }
+
+@media (max-width: 1100px) {
+  :root[data-theme=waveform] .rightbar:not(.hidden) { bottom: var(--player-h); padding-bottom: 0; }
+  :root[data-theme=waveform] .rightbar:not(.hidden) .panel { background: var(--glass-sheen), rgba(24, 23, 28, .86); -webkit-backdrop-filter: blur(28px); backdrop-filter: blur(28px); }
+}
+
+/* ---------- phones: the iOS mockups. Floating glass tab bar with Search on its own, the mini-player above it */
+@media (max-width: 800px) {
+  :root[data-theme=waveform] { --player-h: 58px; --wf-gap: max(14px, var(--safe-b)); --nav-h: calc(62px + var(--wf-gap)); }
+  :root[data-theme=waveform] .app { padding: 0; }
+  :root[data-theme=waveform] .main { background: transparent; padding-bottom: 0; }
+  :root[data-theme=waveform] .view { padding-bottom: calc(var(--nav-h) + var(--player-h) + 40px); }
+  :root[data-theme=waveform] body.no-track .view { padding-bottom: calc(var(--nav-h) + 32px); }
+
+  :root[data-theme=waveform] .mobile-nav { left: 16px; right: 16px; bottom: var(--wf-gap); height: 62px; padding: 0; gap: 10px; background: none; }
+  /* content fades out under the floating bars (drawn below the mini-player, which sits in .app's stacking context) */
+  :root[data-theme=waveform] .mobile-nav::before { content: none; }
+  :root[data-theme=waveform] .main::after {
+    content: ""; position: fixed; left: 0; right: 0; bottom: 0; height: calc(var(--nav-h) + var(--player-h) + 70px); z-index: 1; pointer-events: none;
+    background: linear-gradient(rgba(12, 12, 16, 0), rgba(12, 12, 16, .7) 55%, rgba(12, 12, 16, .9));
+  }
+  :root[data-theme=waveform] body.no-track .main::after { height: calc(var(--nav-h) + 50px); }
+  :root[data-theme=waveform] .mobile-nav .m-tabs { display: flex; flex: 1; min-width: 0; height: 62px; border-radius: 31px; padding: 4px; position: relative; }
+  :root[data-theme=waveform] .mobile-nav :is(a, button) { flex: 1; height: 54px; padding: 0; gap: 2px; border-radius: 27px; font-size: 10px; font-weight: 500; color: var(--paper); position: relative; z-index: 3; transition: background var(--dur-fast), color var(--dur-fast); }
+  :root[data-theme=waveform] .mobile-nav .ind { width: auto; height: 24px; }
+  :root[data-theme=waveform] .mobile-nav .ind::before { content: none; }
+  :root[data-theme=waveform] .mobile-nav a.active { background: rgba(255, 255, 255, .1); color: var(--primary); font-weight: 600; }
+  :root[data-theme=waveform] .mobile-nav a.active .ind { color: var(--primary); }
+  :root[data-theme=waveform] .mobile-nav .m-search { order: 0; flex: none; width: 62px; height: 62px; border-radius: 50%; }
+  :root[data-theme=waveform] .mobile-nav .m-search > span:last-child { display: none; }
+  :root[data-theme=waveform] .mobile-nav .m-search.active { color: var(--primary); }
+
+  /* mini-player: the tab bar's accessory, a glass capsule over the content */
+  :root[data-theme=waveform] .player {
+    left: 16px; right: 16px; bottom: calc(var(--nav-h) + 10px); height: var(--player-h); border-radius: 29px; padding: 0 6px 0 8px; overflow: visible;
+  }
+  :root[data-theme=waveform] .np-art { width: 42px; height: 42px; border-radius: 50%; }
+  :root[data-theme=waveform] .np-art:hover { border-radius: 50%; }
+  :root[data-theme=waveform] .np-artist { color: var(--paper-2); }
+  :root[data-theme=waveform] .player .play-btn { background: none; color: var(--paper); box-shadow: none; width: 40px; height: 40px; }
+  :root[data-theme=waveform] .player .play-btn .ic { width: 26px; height: 26px; }
+  :root[data-theme=waveform] #np-like { color: var(--paper); }
+  :root[data-theme=waveform] #np-like.liked { color: var(--primary); }
+  :root[data-theme=waveform] .mini-progress { left: 26px; right: 26px; bottom: 0; height: 2px; background: rgba(244, 242, 238, .14); z-index: 3; }
+  :root[data-theme=waveform] .mini-progress > div { background: var(--primary); }
+
+  /* large titles and glass toolbar buttons */
+  :root[data-theme=waveform] .topbar { padding: 10px 16px; min-height: 64px; }
+  :root[data-theme=waveform] .topbar .m-title { font-family: var(--wf-display); font-size: 34px; font-weight: 700; letter-spacing: -.012em; line-height: 41px; }
+  :root[data-theme=waveform] body:not(.root-page) .topbar .m-title { font-size: 17px; font-weight: 600; letter-spacing: 0; text-align: center; }
+  :root[data-theme=waveform] .top-right { order: 2; }
+  :root[data-theme=waveform] #user-btn { width: 44px; height: 44px; padding: 0; justify-content: center; }
+  :root[data-theme=waveform] #user-btn .avatar { width: 34px !important; height: 34px !important; }
+  :root[data-theme=waveform] .m-back { width: 44px; height: 44px; color: var(--paper); }
+  :root[data-theme=waveform] body.route-search .search-box { background: var(--glass-glint), var(--glass-sheen), var(--glass-tint); color: var(--paper-2); border-radius: 26px; }
+  :root[data-theme=waveform] body.route-search .search-box input { color: var(--paper); }
+  :root[data-theme=waveform] body.route-search .search-box input::placeholder { color: var(--paper-3); }
+  :root[data-theme=waveform] .page-header { padding-top: 84px; }
+  :root[data-theme=waveform] .page-header h1 { font-size: clamp(28px, 8vw, 36px); }
+  :root[data-theme=waveform] .quick { height: 56px; border-radius: var(--r-md); }
+  :root[data-theme=waveform] .tr { border-radius: 0; }
+  :root[data-theme=waveform] .toasts { bottom: calc(var(--nav-h) + var(--player-h) + 22px); }
+
+  /* now playing: tinted by the signal colour, paper play button, glass buttons */
+  :root[data-theme=waveform] .fullplayer { background: var(--ink); }
+  :root[data-theme=waveform] .fp-bg { background: radial-gradient(130% 70% at 50% 0%, rgb(var(--wf-accent) / .26), rgb(var(--wf-accent) / .08) 55%, transparent 80%), var(--ink); }
+  :root[data-theme=waveform] .fp-head .icon-btn { width: 40px; height: 40px; }
+  :root[data-theme=waveform] .fp-head .icon-btn .ic { width: 22px; height: 22px; }
+  :root[data-theme=waveform] .fp-ctx .k { color: var(--paper-2); }
+  :root[data-theme=waveform] .fp-art { border-radius: var(--r-xl); }
+  :root[data-theme=waveform] body:not(.is-playing) .fp-art { border-radius: var(--r-xl); }
+  :root[data-theme=waveform] .fp-title { font-size: 24px; font-weight: 700; }
+  :root[data-theme=waveform] .fp-artist { color: var(--paper-2); font-size: 17px; }
+  :root[data-theme=waveform] .fp-times { color: var(--paper-2); font-weight: 500; }
+  :root[data-theme=waveform] .fp-controls .icon-btn { color: var(--paper); }
+  :root[data-theme=waveform] .fp-controls #fp-shuffle:not(.on), :root[data-theme=waveform] .fp-controls #fp-repeat:not(.on) { color: var(--paper-2); }
+  :root[data-theme=waveform] .fp-play, :root[data-theme=waveform] body.is-playing .fp-play { width: 80px; height: 80px; border-radius: 50%; background: var(--paper); color: var(--ink); }
+  :root[data-theme=waveform] .fp-actions { justify-content: space-between; padding: 0 8px; }
+  :root[data-theme=waveform] .fp-actions { gap: 8px; }
+  :root[data-theme=waveform] .fp-actions .tonal-btn { height: 44px; padding: 0 14px; white-space: nowrap; color: var(--paper); }
+
+  :root[data-theme=waveform] .menu.sheet, :root[data-theme=waveform] .modal { border-radius: var(--r-xli) var(--r-xli) 0 0; }
+  :root[data-theme=waveform] .rightbar { background: var(--ink); }
+}
+
+/* glass needs a backdrop; with "reduce transparency" it turns solid */
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-theme=waveform] :is(.player, .m-tabs, .m-search, .icon-btn.round, [id=user-btn], .search-box, .m-back, .fp-head .icon-btn, .fp-actions .tonal-btn, .imm-head .imm-btn, .imm-tabs, .menu, .suggestions, .modal, .toast, .login-card) {
+    background: #232228; -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+}
+
+/* theme picker preview */
+.sw-wave { background: radial-gradient(80% 90% at 100% 0%, rgba(255, 107, 61, .35), transparent 70%), #0C0C10; align-items: flex-start; justify-content: space-between; flex-direction: column; gap: 0; }
+.sw-wave b { font: 700 20px/1 "Nexys Sans Display", system-ui, sans-serif; color: #F4F2EE; letter-spacing: -.02em; }
+.sw-wave b em { font-style: normal; color: #FF6B3D; }
+.sw-wave i, .sw-wave i:nth-child(2) { width: 100%; height: 14px; flex: none; border-radius: 7px; background: linear-gradient(180deg, rgba(255, 255, 255, .14), rgba(255, 255, 255, .03)), rgba(48, 47, 54, .6); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25); }
+.wave-opts { margin-top: 18px; }
+/* the suggestions list hangs out of the search box, whose glass hides the page from it: keep it nearly solid */
+:root[data-theme=waveform] .suggestions { background: var(--glass-sheen), rgba(30, 29, 35, .96); }

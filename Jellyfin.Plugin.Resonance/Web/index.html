@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#101211">
+  <meta name="theme-color" content="#0C0C10">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -119,10 +119,12 @@
   </div>
 
   <nav class="mobile-nav" id="mobile-nav">
-    <a href="#/home"><span class="ind"><i class="ic">home</i></span><span>Home</span></a>
-    <a href="#/search"><span class="ind"><i class="ic">search</i></span><span>Search</span></a>
-    <a href="#/library"><span class="ind"><i class="ic">library</i></span><span>Your Library</span></a>
-    <button id="m-create"><span class="ind"><i class="ic">plus</i></span><span>Create</span></button>
+    <div class="m-tabs">
+      <a href="#/home" class="m-home"><span class="ind"><i class="ic">home</i></span><span>Home</span></a>
+      <a href="#/library" class="m-lib"><span class="ind"><i class="ic">library</i></span><span>Your Library</span></a>
+      <button id="m-create"><span class="ind"><i class="ic">plus</i></span><span>Create</span></button>
+    </div>
+    <a href="#/search" class="m-search" aria-label="Search"><span class="ind"><i class="ic">search</i></span><span>Search</span></a>
   </nav>
 
   <section class="fullplayer" id="fullplayer" aria-hidden="true">

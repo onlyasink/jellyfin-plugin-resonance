@@ -34,9 +34,10 @@ Resonance turns a Jellyfin server into a Spotify-style music service for everyon
   - **Export** everything as ListenBrainz-style JSON Lines, delete single scrobbles or all of them, or pause recording with a private session.
 - **Lyrics.** Time-synced lyrics come from local `.lrc` files, LRCLIB or YouTube Music.
 - **Playlist covers.** Upload a photo, or pick the artwork of one of the playlist's songs.
-- **Looks and feels like a music app.** A Spotify-style layout in a Material 3 Expressive theme. Pick a theme from the account menu (**Theme**):
+- **Looks and feels like a music app.** A Spotify-style layout. Pick a theme from the account menu (**Theme**):
+  - **wave.form** (the default): the look of the wave.form apps. It uses ink black, warm paper text and one signal colour (orange, violet, mint, gold, one from the playing song's artwork, or your own), set in Nexys Sans. The player, the phone tab bar and the toolbar buttons float over the content as liquid glass. The glass is frosted and lit at the rim, and in Chrome, Edge and other Chromium browsers it also bends what's behind it at the edges. The seek bar is a waveform.
   - **Artwork**: colours follow the cover of the song that's playing.
-  - Fixed colour themes: Resonance green, Ocean, Violet, Rose, Ember, Gold and Mono, plus a Custom theme with a colour picker that builds a matching tonal palette.
+  - Fixed colour themes (Material 3 Expressive): Resonance green, Ocean, Violet, Rose, Ember, Gold and Mono, plus a Custom theme with a colour picker that builds a matching tonal palette.
   - **Skyline**, the original look of [aquahuskywx.me](https://aquahuskywx.me). It has square glass panels over greyscale photos tinted by an accent "fog", Selawik and italic Cascadia Code type, and Fluent's Reveal glow. The accent can follow the artwork of what's playing or be a custom colour of your choice. There are also quick picks from the site's sky palette and one that follows the time of day. The wallpaper can be the bundled Skyline photos (a different one each day), the playing song's artwork, or a photo of your own.
 - **Full-window player (desktop).** The button on the right of the player bar opens an Apple Music-style Now Playing. It shows large artwork over a drifting, blurred version of it, with time-synced lyrics or what's up next beside it. It can go full screen, and Esc closes it.
 - **On phones it works like a native app:**
@@ -46,7 +47,7 @@ Resonance turns a Jellyfin server into a Spotify-style music service for everyon
   - "Add to Home screen" runs it full screen
 - **Desktop and phone apps.** The Resonance apps for Windows, macOS, Linux, Android and iOS ([poliberry/resonance-apps](https://github.com/poliberry/resonance-apps)) open this web app from your server. They add background playback with lock-screen controls on phones and Discord Rich Presence on computers, and their account menu gains **App settings** and **Change server**. Scrobbles from them are credited to the app (`resonance:desktop`, `resonance:android`, `resonance:ios`).
 
-  Fonts and wallpapers ship inside the plugin, so nothing is loaded from outside your server. The fonts are under the SIL Open Font License; see `Web/fonts/LICENSE.txt`.
+  Fonts and wallpapers ship inside the plugin, so nothing is loaded from outside your server. Skyline's fonts are under the SIL Open Font License; see `Web/fonts/LICENSE.txt`.
 
 ## Privacy
 

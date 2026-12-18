@@ -1,3 +1,5 @@
+Nexys Sans, Nexys Sans Display and Nexys Sans Text (nexys-sans*.woff2) are the typeface of the wave.form design, used by Resonance's wave.form theme. They are converted from the project's variable TTFs to WOFF2 without other changes, and are not covered by the licence below.
+
 Fonts used by Resonance's Skyline theme. Each is licensed under the SIL Open Font License, Version 1.1 (below).
 
 - Selawik: (c) 2015 Microsoft Corporation, with Reserved Font Name Selawik. Unmodified; repackaged as WOFF2 only.

@@ -496,9 +496,11 @@
   // Most themes are a dark M3 tonal scheme generated from one seed colour (see app.css); "Artwork" takes the seed from
   // the cover of the song that's playing, like Material You's dynamic colour. "Skyline" is a different style, the
   // original look of aquahuskywx.me: square translucent panels over greyscale photos tinted by one accent colour taken
-  // from that site's sky palette.
+  // from that site's sky palette. "wave.form" (the default) is the look of the wave.form apps: ink black, warm paper
+  // text and one signal colour, set in Nexys Sans, with the floating chrome drawn as liquid glass.
   const DEFAULT_SEED = { h: 152, c: 0.15 };
   R.THEMES = [
+    { id: 'waveform', name: 'wave.form', desc: 'Ink, paper and one signal colour, under liquid glass', style: 'waveform', seed: { h: 38, c: 0.19 } },
     { id: 'artwork', name: 'Artwork', desc: 'Colours from the cover of what’s playing', dynamic: true },
     { id: 'classic', name: 'Resonance', desc: 'The original green', seed: DEFAULT_SEED },
     { id: 'ocean', name: 'Ocean', seed: { h: 240, c: 0.14 } },
@@ -523,6 +525,13 @@
     { id: 'snow', name: 'Snow', rgb: [180, 220, 255] },
     { id: 'fog', name: 'Fog', rgb: [160, 160, 180] },
   ];
+  // wave.form's signal colours (the mockups' accent choices)
+  R.WAVE_ACCENTS = [
+    { id: 'signal', name: 'Signal orange', hex: '#FF6B3D' },
+    { id: 'violet', name: 'Violet', hex: '#8B7CFF' },
+    { id: 'mint', name: 'Mint', hex: '#3DDC97' },
+    { id: 'gold', name: 'Gold', hex: '#F4C542' },
+  ];
   const skyRgb = (id) => (R.SKY_ACCENTS.find((a) => a.id === id) || R.SKY_ACCENTS[0]).rgb;
   // "Time of day" walks the sky through the day the way the site follows the weather
   const skyNow = () => {
@@ -539,7 +548,7 @@
       if (p?.theme === 'aquahuskywx') return { ...p, theme: 'skyline' }; // renamed in 1.3
       if (p?.theme) return p;
     } catch { /* ignore */ }
-    return { theme: localStorage.getItem('resonance_theme') === 'static' ? 'classic' : 'artwork' };
+    return { theme: localStorage.getItem('resonance_theme') === 'static' ? 'classic' : 'waveform' };
   };
   R.theme = { prefs: loadPrefs() };
   const themeDef = () => R.THEMES.find((t) => t.id === R.theme.prefs.theme) || R.THEMES[0];
@@ -611,10 +620,33 @@
       set(!sd || sd.c < 0.03 ? skyRgb('fog') : oklchToRgb(0.76, Math.min(0.19, Math.max(0.12, sd.c * 1.4)), sd.h));
     });
   }
+  /** Sets wave.form's signal colour: one of its four, the user's own, or a colour from the playing song's cover. */
+  let waveFor = null;
+  function applyWaveAccent(t) {
+    const choice = R.theme.prefs.waveAccent || 'signal';
+    const set = ([r, g, b]) => {
+      rootStyle.setProperty('--wf-accent', `${Math.round(r)} ${Math.round(g)} ${Math.round(b)}`);
+      const [, a, bb] = toOklab(r, g, b);
+      rootStyle.setProperty('--seed-h', (((Math.atan2(bb, a) * 180) / Math.PI + 360) % 360).toFixed(1));
+    };
+    const fixed = R.WAVE_ACCENTS.find((a) => a.id === choice);
+    if (fixed) { waveFor = null; return set(hexRgb(fixed.hex)); }
+    if (choice === 'custom') { waveFor = null; return set(readableAccent(R.theme.prefs.waveColor || R.WAVE_ACCENTS[0].hex)); }
+    const url = t?.thumbnail || null;
+    if (!url) { waveFor = null; return set(t ? oklchToRgb(0.72, 0.17, hashHue(t.title)) : hexRgb(R.WAVE_ACCENTS[0].hex)); }
+    if (waveFor === url) return;
+    waveFor = url;
+    R.artSeed(url).then((sd) => {
+      if (waveFor !== url) return;
+      // a near-grey cover keeps the signal orange rather than a muddy colour
+      set(!sd || sd.c < 0.03 ? hexRgb(R.WAVE_ACCENTS[0].hex) : oklchToRgb(0.72, Math.min(0.2, Math.max(0.13, sd.c * 1.4)), sd.h));
+    });
+  }
   let seedFor = null;
   R.theme.follow = (t) => {
     const def = themeDef();
-    if (def.style) { applyWallpaper(t); applyAccent(t); }
+    if (def.style === 'skyline') { applyWallpaper(t); applyAccent(t); }
+    if (def.style === 'waveform') applyWaveAccent(t);
     if (!def.dynamic) {
       const seed = def.custom ? customThemeSeed() : def.seed;
       const key = def.custom ? `${def.id}:${R.theme.prefs.customColor || '#e58cff'}` : def.id;
@@ -630,18 +662,50 @@
   };
   const applyStyle = () => {
     const def = themeDef();
-    if (def.style) { rootEl.dataset.theme = def.style; themeMeta?.setAttribute('content', '#0a0d0f'); } else { delete rootEl.dataset.theme; delete rootEl.dataset.wall; clearInterval(skyTimer); }
+    if (def.style) rootEl.dataset.theme = def.style; else delete rootEl.dataset.theme;
+    if (def.style !== 'skyline') { delete rootEl.dataset.wall; clearInterval(skyTimer); }
+    if (def.style === 'skyline') themeMeta?.setAttribute('content', '#0a0d0f');
+    if (def.style === 'waveform') themeMeta?.setAttribute('content', '#0C0C10');
   };
   R.theme.set = (prefs) => {
     R.theme.prefs = { ...R.theme.prefs, ...prefs };
     localStorage.setItem('resonance_appearance', JSON.stringify(R.theme.prefs));
     applyStyle();
-    seedFor = accentFor = null;
+    seedFor = accentFor = waveFor = null;
     R.theme.follow(R.player?.current());
+    dispatchEvent(new Event('resonance-theme'));
   };
   applyStyle();
   applySeed(themeDef().custom ? customThemeSeed() : themeDef().seed || DEFAULT_SEED);
-  if (themeDef().style) { applyWallpaper(null); applyAccent(null); }
+  if (themeDef().style === 'skyline') { applyWallpaper(null); applyAccent(null); }
+  if (themeDef().style === 'waveform') applyWaveAccent(null);
+
+  // Liquid glass (wave.form). Every browser gets frosted, lit glass from CSS alone; Chromium can also run an SVG filter
+  // on what's behind an element (backdrop-filter: url()), so there the glass bends the content at its rim like a lens.
+  // The lens map is two gradients (red: sideways, green: up and down) that stay neutral in the middle and push outward
+  // near the edges; feImage stretches it to whatever element uses it.
+  {
+    const lensMap = (ex, ey) => {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" preserveAspectRatio="none" viewBox="0 0 200 200"><defs>`
+        + `<linearGradient id="x"><stop offset="0" stop-color="#000"/><stop offset="${ex}%" stop-color="#800000"/><stop offset="${100 - ex}%" stop-color="#800000"/><stop offset="1" stop-color="#f00"/></linearGradient>`
+        + `<linearGradient id="y" x2="0" y2="1"><stop offset="0" stop-color="#000"/><stop offset="${ey}%" stop-color="#008000"/><stop offset="${100 - ey}%" stop-color="#008000"/><stop offset="1" stop-color="#0f0"/></linearGradient>`
+        + `</defs><rect width="200" height="200" fill="url(#x)"/><rect width="200" height="200" fill="url(#y)" style="mix-blend-mode:screen"/></svg>`;
+      return 'data:image/svg+xml,' + encodeURIComponent(svg);
+    };
+    const filter = (id, ex, ey, scale) => `<filter id="${id}" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">`
+      + `<feImage href="${lensMap(ex, ey)}" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="map"/>`
+      + `<feGaussianBlur in="SourceGraphic" stdDeviation="1.2" result="soft"/>`
+      + `<feDisplacementMap in="soft" in2="map" scale="${scale}" xChannelSelector="R" yChannelSelector="G" result="bent"/>`
+      + `<feColorMatrix in="bent" type="saturate" values="1.7"/></filter>`;
+    const defs = document.createElement('div');
+    defs.setAttribute('aria-hidden', 'true');
+    defs.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
+    // round buttons bend across a fifth of their width all round; capsules along their top and bottom, and at the ends
+    defs.innerHTML = `<svg width="0" height="0">${filter('wf-lens', 22, 22, -36)}${filter('wf-lens-wide', 5, 28, -28)}</svg>`;
+    document.body.prepend(defs);
+    const chromium = navigator.userAgentData?.brands?.some((b) => b.brand === 'Chromium') ?? /Chrome\/\d/.test(navigator.userAgent);
+    if (chromium && !matchMedia('(prefers-reduced-transparency: reduce)').matches) rootEl.dataset.glass = 'lens';
+  }
 
   // Fluent's "Reveal" (Skyline, mouse only): borders light up as the pointer comes within reach, before it's over them,
   // and several nearby ones react at once. app.css draws it from --rx/--ry (pointer position) and --rp (0–1 nearness).
@@ -1473,9 +1537,44 @@
     knob.setAttribute('rx', '2');
     svg.append(rest, played, knob);
     const big = wrap.classList.contains('big');
-    const w = { amp: 0, phase: 0 };
+    const w = { amp: 0, phase: 0, src: null, s: [0, 0, 0] };
+    // wave.form draws the seek bar as a waveform: bars, accent up to the playhead, that breathe while music plays.
+    // Their heights are a fixed pattern shifted per song, so each song keeps its own shape.
+    const drawBars = (dt) => {
+      wrap.classList.add('bars');
+      const width = wrap.clientWidth, h = wrap.clientHeight;
+      if (!width) return false;
+      const target = audio.paused || input.matches(':active') ? 0 : 1;
+      w.amp += (target - w.amp) * Math.min(1, dt / 220);
+      if (Math.abs(target - w.amp) < 0.01) w.amp = target;
+      if (!reduceMotion.matches) w.phase = (w.phase + dt * 0.005) % (Math.PI * 2);
+      if (w.src !== audio.currentSrc) {
+        w.src = audio.currentSrc;
+        let hh = 0;
+        for (const c of String(w.src)) hh = (hh * 31 + c.charCodeAt(0)) | 0;
+        hh = Math.abs(hh);
+        w.s = [(hh % 997) / 50, ((hh >> 10) % 991) / 50, ((hh >> 20) % 983) / 50];
+      }
+      const step = big ? 6 : 5, n = Math.max(1, Math.floor((width - 3) / step) + 1);
+      const x = (input.value / input.max) * width, cy = h / 2;
+      let dp = '', dr = '';
+      for (let i = 0; i < n; i++) {
+        const bx = 1.5 + i * step;
+        const v = Math.min(1, Math.abs(Math.sin(i * 0.55 + w.s[0]) * 0.6 + Math.sin(i * 1.7 + w.s[1]) * 0.3 + Math.sin(i * 0.13 + w.s[2]) * 0.25));
+        const live = reduceMotion.matches ? 0 : w.amp * 0.16 * Math.sin(w.phase * 2 + i * 0.9);
+        const bh = Math.max(3, Math.min(h, h * ((0.16 + v * 0.84) * (0.82 + 0.18 * w.amp) + live)));
+        const seg = `M${bx.toFixed(1)} ${(cy - bh / 2 + 1.5).toFixed(1)}V${(cy + bh / 2 - 1.5).toFixed(1)}`;
+        if (bx <= x) dp += seg; else dr += seg;
+      }
+      played.setAttribute('d', dp);
+      rest.setAttribute('d', dr);
+      knob.setAttribute('height', 0);
+      return w.amp !== target;
+    };
     /** Redraws; `dt` (ms) advances the animation. Returns whether the wave is still settling. */
     w.draw = (dt = 0) => {
+      if (document.documentElement.dataset.theme === 'waveform') return drawBars(dt);
+      wrap.classList.remove('bars');
       const width = wrap.clientWidth, h = wrap.clientHeight;
       if (!width) return false;
       const target = audio.paused || input.matches(':active') ? 0 : big ? 4 : 3;
@@ -1512,6 +1611,7 @@
   }
   function wavesKick() { if (!waveRaf) waveRaf = requestAnimationFrame(waveTick); }
   addEventListener('resize', () => waves.forEach((w) => w.draw()));
+  addEventListener('resonance-theme', () => waves.forEach((w) => w.draw()));
   const seekers = [
     { input: $('#seek'), cur: $('#time-cur'), wave: makeWave($('#seek-wavy')) },
     { input: $('#fp-seek'), cur: $('#fp-cur'), wave: makeWave($('#fp-seek-wavy')) },
@@ -2095,11 +2195,17 @@
     const swatch = (t) => {
       if (t.dynamic) return '<span class="sw sw-art"><i></i><i></i><i></i></span>';
       if (t.style === 'skyline') return '<span class="sw sw-sky"><b>Resonance</b></span>';
+      if (t.style === 'waveform') return '<span class="sw sw-wave"><b>wave<em>.</em>form</b><i></i></span>';
       const { h, c } = t.custom ? customThemeSeed() : t.seed;
       const k = c < 0.02 ? 0 : 1;
       return `<span class="sw" style="background:oklch(0.2 ${0.012 * k} ${h})"><i style="background:oklch(0.84 ${Math.min(c, 0.17)} ${h})"></i><i style="background:oklch(0.4 ${Math.min(c, 0.11)} ${h})"></i><i style="background:oklch(0.34 ${Math.min(c, 0.045)} ${h})"></i></span>`;
     };
     const m = R.modal(`<h2>Theme</h2><div class="theme-grid">${R.THEMES.map((t) => `<button type="button" class="theme-card" data-id="${t.id}">${swatch(t)}<span class="tn">${esc(t.name)}</span>${t.desc ? `<span class="td">${esc(t.desc)}</span>` : ''}</button>`).join('')}</div>
+      <div class="wave-opts"><div class="label">Signal colour</div><div class="chips accent-mode">
+        ${R.WAVE_ACCENTS.map((a) => `<button type="button" class="pill" data-wave="${a.id}"><span class="dot" style="background:${a.hex}"></span>${esc(a.name)}</button>`).join('')}
+        <button type="button" class="pill" data-wave="artwork">${R.icon('music')}Artwork colours</button>
+        <label class="pill" data-wave="custom" title="Choose a colour"><span class="dot"></span>Custom colour<input type="color" aria-label="Custom signal colour"></label>
+      </div></div>
       <div class="custom-theme-opts"><div class="label">Signature colour</div><label class="pill custom-color-chip"><span class="dot"></span>Choose a colour<input type="color" aria-label="Custom theme colour"></label></div>
       <div class="wall-opts"><div class="label">Accent</div><div class="accent-opts">
         <div class="chips accent-mode">
@@ -2117,7 +2223,11 @@
       <div class="actions"><button class="btn white" data-x>Done</button></div>`, { wide: true });
     const sync = () => {
       $$('.theme-card', m).forEach((b) => b.classList.toggle('active', b.dataset.id === R.theme.prefs.theme));
-      m.querySelector('.wall-opts').classList.toggle('hidden', !themeDef().style);
+      m.querySelector('.wall-opts').classList.toggle('hidden', themeDef().style !== 'skyline');
+      m.querySelector('.wave-opts').classList.toggle('hidden', themeDef().style !== 'waveform');
+      $$('[data-wave]', m).forEach((b) => b.classList.toggle('active', b.dataset.wave === (R.theme.prefs.waveAccent || 'signal')));
+      wavePicker.value = R.theme.prefs.waveColor || R.WAVE_ACCENTS[0].hex;
+      m.querySelector('[data-wave=custom] .dot').style.background = `rgb(${readableAccent(wavePicker.value).join(',')})`;
       m.querySelector('.custom-theme-opts').classList.toggle('hidden', !themeDef().custom);
       const themePicker = m.querySelector('.custom-color-chip input');
       themePicker.value = R.theme.prefs.customColor || '#e58cff';
@@ -2132,9 +2242,17 @@
       $$('[data-accent]', m).forEach((b) => b.classList.toggle('active', b.dataset.accent === (R.theme.prefs.accent || 'hot')));
       const custom = R.theme.prefs.accentColor || DEFAULT_ACCENT;
       picker.value = custom;
-      m.querySelector('.accent-mode .dot').style.background = `rgb(${readableAccent(custom).join(',')})`;
+      m.querySelector('.accent-opts .accent-mode .dot').style.background = `rgb(${readableAccent(custom).join(',')})`;
     };
-    const picker = m.querySelector('.accent-mode input[type=color]');
+    const picker = m.querySelector('.accent-opts input[type=color]');
+    const wavePicker = m.querySelector('.wave-opts input[type=color]');
+    m.querySelector('.wave-opts').onclick = (e) => {
+      const b = e.target.closest('[data-wave]');
+      if (!b) return;
+      R.theme.set({ waveAccent: b.dataset.wave });
+      sync();
+    };
+    wavePicker.oninput = () => { R.theme.set({ waveAccent: 'custom', waveColor: wavePicker.value }); sync(); };
     m.querySelector('.custom-color-chip input').oninput = (e) => {
       R.theme.set({ theme: 'custom', customColor: e.currentTarget.value });
       sync();
