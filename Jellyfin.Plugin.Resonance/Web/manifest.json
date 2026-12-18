@@ -1,6 +1,6 @@
 {
-  "name": "Resonance",
-  "short_name": "Resonance",
+  "name": "wave.form",
+  "short_name": "wave.form",
   "description": "Music streaming for your Jellyfin server",
   "start_url": "./",
   "scope": "./",

@@ -52,7 +52,7 @@ public sealed class ResonanceChannel : IChannel, IRequiresMediaInfoCallback, IHa
     public string Name => Plugin.ChannelName;
 
     /// <inheritdoc />
-    public string Description => "Music saved from YouTube Music via Resonance. Streams on demand; nothing is downloaded.";
+    public string Description => "Music saved from YouTube Music via wave.form. Streams on demand; nothing is downloaded.";
 
     /// <inheritdoc />
     public string DataVersion => "3";

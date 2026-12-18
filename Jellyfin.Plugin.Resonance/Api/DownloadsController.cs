@@ -104,7 +104,7 @@ public sealed class DownloadsController : ResonanceControllerBase
         var cfg = Plugin.Instance!.Configuration;
         if (string.IsNullOrWhiteSpace(cfg.DownloadPath))
         {
-            throw new InvalidOperationException("Downloads are not configured. An administrator must set a download folder in the Resonance settings.");
+            throw new InvalidOperationException("Downloads are not configured. An administrator must set a download folder in the wave.form settings.");
         }
 
         if (!cfg.AllowUserDownloads && !IsAdmin)

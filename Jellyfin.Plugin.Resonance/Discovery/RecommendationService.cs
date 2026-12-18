@@ -489,7 +489,7 @@ public sealed class RecommendationService
 
         mix.Id = mixId;
         mix.Source = "generated";
-        mix.Author = "Resonance";
+        mix.Author = "wave.form";
         mix.TrackCount = mix.Tracks.Count;
         mix.Duration = mix.Tracks.Sum(t => t.Duration ?? 0);
         mix.Thumbnail ??= mix.Tracks.FirstOrDefault(t => t.Thumbnail is not null)?.Thumbnail;

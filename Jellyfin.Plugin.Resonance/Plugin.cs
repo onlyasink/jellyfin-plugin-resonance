@@ -42,8 +42,9 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
         {
             new PluginPageInfo
             {
+                // Name is the page's address (configurationpage?name=Resonance), so it keeps the plugin's old name
                 Name = "Resonance",
-                DisplayName = "Resonance",
+                DisplayName = "wave.form",
                 EmbeddedResourcePath = string.Format(CultureInfo.InvariantCulture, "{0}.Configuration.configPage.html", ns),
                 EnableInMainMenu = true,
                 MenuSection = "server",
@@ -52,7 +53,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
             new PluginPageInfo
             {
                 Name = "ResonancePlayer",
-                DisplayName = "Resonance Player",
+                DisplayName = "wave.form player",
                 EmbeddedResourcePath = string.Format(CultureInfo.InvariantCulture, "{0}.Web.launcher.html", ns),
                 EnableInMainMenu = true,
                 MenuIcon = "graphic_eq",

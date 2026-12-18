@@ -1,4 +1,4 @@
-/* Resonance web player — core: auth, API, router, UI helpers, player. Views live in views.js. */
+/* wave.form web player (the Resonance plugin) — core: auth, API, router, UI helpers, player. Views live in views.js. */
 (() => {
   'use strict';
 
@@ -144,6 +144,7 @@
     return null;
   }
 
+  // Client stays "Resonance": the plugin's scrobbler knows this player's Jellyfin sessions by it (JellyfinPlaybackRecorder)
   const authHeader = (token) => `MediaBrowser Client="Resonance", Device="${navigator.userAgent.includes('Mobile') ? 'Mobile' : 'Browser'}", DeviceId="${deviceId}", Version="1.0.0"${token ? `, Token="${token}"` : ''}`;
 
   R.url = (path) => {
@@ -502,14 +503,14 @@
   R.THEMES = [
     { id: 'waveform', name: 'wave.form', desc: 'Ink, paper and one signal colour, under liquid glass', style: 'waveform', seed: { h: 38, c: 0.19 } },
     { id: 'artwork', name: 'Artwork', desc: 'Colours from the cover of what’s playing', dynamic: true },
-    { id: 'classic', name: 'Resonance', desc: 'The original green', seed: DEFAULT_SEED },
+    { id: 'classic', name: 'Classic', desc: 'The original green', seed: DEFAULT_SEED },
     { id: 'ocean', name: 'Ocean', seed: { h: 240, c: 0.14 } },
     { id: 'violet', name: 'Violet', seed: { h: 295, c: 0.15 } },
     { id: 'rose', name: 'Rose', seed: { h: 355, c: 0.15 } },
     { id: 'ember', name: 'Ember', seed: { h: 42, c: 0.16 } },
     { id: 'gold', name: 'Gold', seed: { h: 85, c: 0.13 } },
     { id: 'mono', name: 'Mono', desc: 'Black and white', seed: { h: 250, c: 0 } },
-    { id: 'custom', name: 'Custom', desc: 'Make Resonance yours', custom: true, seed: { h: 310, c: 0.17 } },
+    { id: 'custom', name: 'Custom', desc: 'Make it yours', custom: true, seed: { h: 310, c: 0.17 } },
     { id: 'skyline', name: 'Skyline', desc: 'Square glass over photos, from aquahuskywx.me', style: 'skyline', seed: { h: 50, c: 0.17 } },
   ];
   // aquahuskywx.me's sky colours (lib/theme-utils.ts there), offered as Skyline's accent
@@ -1218,7 +1219,7 @@
     console.warn('Playback failed', t?.title, why);
     if (P.fails >= 3) {
       audio.pause();
-      R.toast('Playback keeps failing. If streaming songs won\'t play, ask an admin to check yt-dlp in the Resonance settings.', 'err');
+      R.toast('Playback keeps failing. If streaming songs won\'t play, ask an admin to check yt-dlp in the wave.form settings.', 'err');
       P.fails = 0;
       return;
     }
@@ -1476,7 +1477,7 @@
       return `<a href="${href}">${esc(a.name)}</a>`;
     }).join(', ') : '';
     P.syncLike(t);
-    document.title = t ? `${t.title} • ${R.artistNames(t)}` : 'Resonance';
+    document.title = t ? `${t.title} • ${R.artistNames(t)}` : 'wave.form';
     syncTrackShown();
     $('#fp-art').src = artFor(t);
     $('#fp-title').textContent = t?.title || '';
@@ -2194,7 +2195,7 @@
   R.themeModal = () => {
     const swatch = (t) => {
       if (t.dynamic) return '<span class="sw sw-art"><i></i><i></i><i></i></span>';
-      if (t.style === 'skyline') return '<span class="sw sw-sky"><b>Resonance</b></span>';
+      if (t.style === 'skyline') return '<span class="sw sw-sky"><b>wave.form</b></span>';
       if (t.style === 'waveform') return '<span class="sw sw-wave"><b>wave<em>.</em>form</b><i></i></span>';
       const { h, c } = t.custom ? customThemeSeed() : t.seed;
       const k = c < 0.02 ? 0 : 1;
@@ -2323,7 +2324,7 @@
     { label: 'Theme', icon: 'palette', action: () => R.themeModal() },
     { label: 'Your Jellyfin profile', icon: 'person', action: () => R.openJellyfin('#/userprofile?userId=' + encodeURIComponent(R.normId(R.state.me.id)), true) },
     { label: 'Open Jellyfin', icon: 'export', action: () => R.openJellyfin('') },
-    R.state.me?.isAdmin ? { label: 'Resonance settings', icon: 'edit', action: () => R.openJellyfin('#/configurationpage?name=Resonance') } : null,
+    R.state.me?.isAdmin ? { label: 'wave.form settings', icon: 'edit', action: () => R.openJellyfin('#/configurationpage?name=Resonance') } : null,
     ...(window.ResonanceNative ? [
       '-',
       window.ResonanceNative.hasSettings ? { label: 'App settings', icon: 'edit', action: () => window.ResonanceNative.openSettings().catch(R.fail) } : null,
@@ -2349,7 +2350,7 @@
       R.state.me = await R.api('Me');
     } catch (e) {
       if (e.status !== 401) {
-        document.body.innerHTML = `<div class="empty"><h3>Resonance is unavailable</h3><p>${esc(e.message)}</p></div>`;
+        document.body.innerHTML = `<div class="empty"><h3>wave.form is unavailable</h3><p>${esc(e.message)}</p></div>`;
       }
       return;
     }

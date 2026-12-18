@@ -1329,7 +1329,7 @@ body.no-track #btn-immersive { opacity: .45; pointer-events: none; }
 :root[data-theme=waveform] .view { padding-bottom: calc(var(--player-h) + 40px); }
 :root[data-theme=waveform] .rightbar { padding-bottom: calc(var(--player-h) + 4px); }
 :root[data-theme=waveform] .brand span { font-weight: 700; letter-spacing: -.02em; }
-:root[data-theme=waveform] .brand img { border-radius: 50%; }
+:root[data-theme=waveform] .brand img { border-radius: 24%; }
 :root[data-theme=waveform] :is(.nav-panel a, .lib-links a) { font-weight: 500; }
 :root[data-theme=waveform] :is(.nav-panel a, .lib-links a)::before { background: rgba(244, 242, 238, .08); }
 :root[data-theme=waveform] :is(.nav-panel a.active, .lib-links a.active) { color: var(--primary); }
@@ -1453,7 +1453,7 @@ body.no-track #btn-immersive { opacity: .45; pointer-events: none; }
 /* login: a glass card over the glow */
 :root[data-theme=waveform] .login { background: radial-gradient(80% 60% at 50% -10%, rgb(var(--wf-accent) / .35), transparent 70%), radial-gradient(50% 40% at 10% 110%, rgba(139, 124, 255, .22), transparent 70%), var(--ink); }
 :root[data-theme=waveform] .login-card { background: var(--glass-glint), var(--glass-sheen), rgba(36, 35, 42, .55); -webkit-backdrop-filter: blur(30px) saturate(1.8); backdrop-filter: blur(30px) saturate(1.8); box-shadow: var(--glass-edge), 0 30px 80px rgba(0, 0, 0, .5); position: relative; }
-:root[data-theme=waveform] .login-logo { border-radius: 50%; }
+:root[data-theme=waveform] .login-logo { border-radius: 24%; }
 
 /* desktop full-window player */
 :root[data-theme=waveform] .immersive { background: var(--ink); }
@@ -1564,3 +1564,7 @@ body.no-track #btn-immersive { opacity: .45; pointer-events: none; }
 .wave-opts { margin-top: 18px; }
 /* the suggestions list hangs out of the search box, whose glass hides the page from it: keep it nearly solid */
 :root[data-theme=waveform] .suggestions { background: var(--glass-sheen), rgba(30, 29, 35, .96); }
+
+/* the wave.form wordmark: the dot takes the accent colour */
+.wordmark em { font-style: inherit; color: var(--primary); }
+:root[data-theme=waveform] .login-card h1.wordmark { font-size: 36px; letter-spacing: -.03em; }

@@ -540,7 +540,7 @@ public sealed class PlaylistService
             return (mixed, null);
         }
 
-        var desc = "Mixed by Resonance from " + sources.Count + " sources";
+        var desc = "Mixed by wave.form from " + sources.Count + " sources";
         var id = await CreateAsync(user, req.Name, mixed, req.Public, desc, ct).ConfigureAwait(false);
         return (mixed, id);
     }
@@ -613,7 +613,7 @@ public sealed class PlaylistService
         result = SmartShuffle(result, new Random());
 
         var name = req.Name ?? "Blend: " + string.Join(" + ", participants.Select(p => p.Username));
-        var id = await CreateAsync(user, name, result, false, "A Resonance Blend of " + string.Join(", ", participants.Select(p => p.Username)), ct).ConfigureAwait(false);
+        var id = await CreateAsync(user, name, result, false, "A wave.form Blend of " + string.Join(", ", participants.Select(p => p.Username)), ct).ConfigureAwait(false);
         await ShareAsync(user, id, null, participants.Skip(1).Select(p => new ShareInfo { UserId = p.Id, CanEdit = true }).ToList()).ConfigureAwait(false);
         return (id, result);
     }

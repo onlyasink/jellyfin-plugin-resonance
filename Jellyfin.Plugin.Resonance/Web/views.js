@@ -1,4 +1,4 @@
-/* Resonance web player — pages. */
+/* wave.form web player — pages. */
 (() => {
   'use strict';
   const { esc, api, h, icon } = R;
@@ -55,7 +55,7 @@
     const shelves = await api('Home');
     v.innerHTML = '';
     if (!shelves.length) {
-      v.appendChild(empty('Welcome to Resonance', 'Search for music to get started — your mixes and recommendations will appear as you listen.', '<a class="btn white" href="#/search">Search</a>'));
+      v.appendChild(empty('Welcome to wave.form', 'Search for music to get started — your mixes and recommendations will appear as you listen.', '<a class="btn white" href="#/search">Search</a>'));
       return;
     }
     shelves.forEach((s, i) => {

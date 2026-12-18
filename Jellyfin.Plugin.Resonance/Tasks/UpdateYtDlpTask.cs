@@ -26,10 +26,10 @@ public sealed class UpdateYtDlpTask : IScheduledTask
     public string Key => "ResonanceUpdateYtDlp";
 
     /// <inheritdoc />
-    public string Description => "Installs or updates yt-dlp, used by Resonance to stream and download music.";
+    public string Description => "Installs or updates yt-dlp, used by wave.form to stream and download music.";
 
     /// <inheritdoc />
-    public string Category => "Resonance";
+    public string Category => "wave.form";
 
     /// <inheritdoc />
     public async Task ExecuteAsync(IProgress<double> progress, CancellationToken cancellationToken)

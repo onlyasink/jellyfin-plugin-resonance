@@ -1,9 +1,11 @@
-# Resonance for Jellyfin
+# wave.form for Jellyfin
 
-Resonance turns a Jellyfin server into a Spotify-style music service for everyone on it:
+wave.form was called Resonance until now. Inside Jellyfin the plugin, its catalog entry, its URLs (`/Resonance/...`) and its channel keep the old name, so existing installs, saved songs and the apps carry on working.
+
+wave.form turns a Jellyfin server into a Spotify-style music service for everyone on it:
 
 - **Discover and stream.** Search, artist pages, albums, charts, moods and new releases come from YouTube Music. Songs stream on demand, with no download needed.
-- **Your Library without downloading.** Save streaming songs and albums, follow artists and like songs. Saved songs become real Jellyfin items: they show up in favourites and playlists, and they play in every Jellyfin app, not only the Resonance player.
+- **Your Library without downloading.** Save streaming songs and albums, follow artists and like songs. Saved songs become real Jellyfin items: they show up in favourites and playlists, and they play in every Jellyfin app, not only the wave.form player.
 - **Recommendations and radio.**
   - "Made for you" mixes: Daily Mixes, Discover Weekly, Release Radar, On Repeat, Repeat Rewind.
   - "Because you listened to…" and home recommendations.
@@ -26,8 +28,8 @@ Resonance turns a Jellyfin server into a Spotify-style music service for everyon
   - Plain text, one song per line in almost any format
 
   Every song is matched against your own library first and streams otherwise. You can review the matches and fix them before the playlist is created.
-- **Its own scrobbler.** Resonance keeps a Last.fm-style record of everything you listen to, on your server only:
-  - It counts plays in the Resonance player and its apps, and in your other Jellyfin apps (Jellyfin Web, Finamp, Symfonium and others). A song counts once you've played half of it or four minutes, and songs under 30 seconds don't count.
+- **Its own scrobbler.** wave.form keeps a Last.fm-style record of everything you listen to, on your server only:
+  - It counts plays in the wave.form player and its apps, and in your other Jellyfin apps (Jellyfin Web, Finamp, Symfonium and others). A song counts once you've played half of it or four minutes, and songs under 30 seconds don't count.
   - **Stats** shows top artists, albums and tracks for the last 7, 30 or 90 days, 12 months or all time. It also charts your scrobbles over time and by hour of day, lists every scrobble, and shows what you're playing now.
   - Other players can scrobble into it through a **ListenBrainz-compatible endpoint** at `https://your-server/Resonance/ListenBrainz`, using the personal token on the Stats page. This works with Pano Scrobbler, Web Scrobbler, multi-scrobbler and others.
   - **Import your history** from a Last.fm CSV export, a ListenBrainz export, or your Spotify data download. Already-recorded listens are skipped.
@@ -37,7 +39,7 @@ Resonance turns a Jellyfin server into a Spotify-style music service for everyon
 - **Looks and feels like a music app.** A Spotify-style layout. Pick a theme from the account menu (**Theme**):
   - **wave.form** (the default): the look of the wave.form apps. It uses ink black, warm paper text and one signal colour (orange, violet, mint, gold, one from the playing song's artwork, or your own), set in Nexys Sans. The player, the phone tab bar and the toolbar buttons float over the content as liquid glass. The glass is frosted and lit at the rim, and in Chrome, Edge and other Chromium browsers it also bends what's behind it at the edges. The seek bar is a waveform.
   - **Artwork**: colours follow the cover of the song that's playing.
-  - Fixed colour themes (Material 3 Expressive): Resonance green, Ocean, Violet, Rose, Ember, Gold and Mono, plus a Custom theme with a colour picker that builds a matching tonal palette.
+  - Fixed colour themes (Material 3 Expressive): Classic green, Ocean, Violet, Rose, Ember, Gold and Mono, plus a Custom theme with a colour picker that builds a matching tonal palette.
   - **Skyline**, the original look of [aquahuskywx.me](https://aquahuskywx.me). It has square glass panels over greyscale photos tinted by an accent "fog", Selawik and italic Cascadia Code type, and Fluent's Reveal glow. The accent can follow the artwork of what's playing or be a custom colour of your choice. There are also quick picks from the site's sky palette and one that follows the time of day. The wallpaper can be the bundled Skyline photos (a different one each day), the playing song's artwork, or a photo of your own.
 - **Full-window player (desktop).** The button on the right of the player bar opens an Apple Music-style Now Playing. It shows large artwork over a drifting, blurred version of it, with time-synced lyrics or what's up next beside it. It can go full screen, and Esc closes it.
 - **On phones it works like a native app:**
@@ -45,7 +47,7 @@ Resonance turns a Jellyfin server into a Spotify-style music service for everyon
   - bottom sheets for menus
   - the Back button or gesture closes sheets and the player
   - "Add to Home screen" runs it full screen
-- **Desktop and phone apps.** The Resonance apps for Windows, macOS, Linux, Android and iOS ([poliberry/resonance-apps](https://github.com/poliberry/resonance-apps)) open this web app from your server. They add background playback with lock-screen controls on phones and Discord Rich Presence on computers, and their account menu gains **App settings** and **Change server**. Scrobbles from them are credited to the app (`resonance:desktop`, `resonance:android`, `resonance:ios`).
+- **Desktop and phone apps.** The wave.form apps for Windows, macOS, Linux, Android and iOS ([poliberry/resonance-apps](https://github.com/poliberry/resonance-apps)) open this web app from your server. They add background playback with lock-screen controls on phones and Discord Rich Presence on computers, and their account menu gains **App settings** and **Change server**. Scrobbles from them are credited to the app (`resonance:desktop`, `resonance:android`, `resonance:ios`).
 
   Fonts and wallpapers ship inside the plugin, so nothing is loaded from outside your server. Skyline's fonts are under the SIL Open Font License; see `Web/fonts/LICENSE.txt`.
 
@@ -110,13 +112,13 @@ Copy `Jellyfin.Plugin.Resonance/bin/Release/net10.0/Jellyfin.Plugin.Resonance.dl
 
    To put a link in Jellyfin's own side menu, add this to the web client's `config.json`:
    ```json
-   "menuLinks": [{ "name": "Resonance", "icon": "graphic_eq", "url": "/Resonance/App/" }]
+   "menuLinks": [{ "name": "wave.form", "icon": "graphic_eq", "url": "/Resonance/App/" }]
    ```
 5. **Other Jellyfin apps.** Saved streaming songs appear under **Channels → Resonance** (Saved songs, Saved albums, All streaming songs). Playlists that mix local and streaming songs play in any client. If streaming songs fail in other apps but work in the Resonance player, set *Server URL for streams* to the address those apps use.
 
 ## When songs fail to play
 
-YouTube sometimes refuses to serve a song's stream URL (HTTP 403). When that happens, Resonance has yt-dlp download the song and plays that copy instead, which adds a few seconds before it starts. It does this ahead of time for the next song in the queue. These copies are kept in the plugin's data folder (`stream-cache`), up to 1 GB and for at most two days. Stream URLs are also always fetched over the same IP family (IPv4 or IPv6) they were issued for, since YouTube refuses them otherwise.
+YouTube sometimes refuses to serve a song's stream URL (HTTP 403). When that happens, wave.form has yt-dlp download the song and plays that copy instead, which adds a few seconds before it starts. It does this ahead of time for the next song in the queue. These copies are kept in the plugin's data folder (`stream-cache`), up to 1 GB and for at most two days. Stream URLs are also always fetched over the same IP family (IPv4 or IPv6) they were issued for, since YouTube refuses them otherwise.
 
 The player skips a song only when that fails too. To find out why, open **Dashboard → Plugins → Resonance**:
 
@@ -139,7 +141,7 @@ To use cookies, export a Netscape-format `cookies.txt` from music.youtube.com wh
 | `Import/` | Source readers, plus a matcher that scores title, artist, duration, album and version tags ("live", "remix", "karaoke"…). |
 | `Scrobbling/` | The scrobble log in SQLite (using the copy Jellyfin ships), recording from Jellyfin's playback reports, stats, and the import readers. `Api/ListenBrainzController` is the ListenBrainz-compatible endpoint. |
 | `Downloads/` | Queue, yt-dlp download, ffmpeg tagging and transcoding, library scan, and swapping streaming copies for downloads in playlists. |
-| `Web/` | The Resonance player: a single-page app with no external dependencies. |
+| `Web/` | The wave.form player: a single-page app with no external dependencies. |
 
 The HTTP API lives under `/Resonance/*`. All of it needs a Jellyfin token except the signed stream URLs, the player's static files, and `/Resonance/ListenBrainz`, which takes the user's scrobbling token instead.
 

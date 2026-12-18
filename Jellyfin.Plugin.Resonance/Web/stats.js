@@ -1,4 +1,4 @@
-/* Resonance web player — Stats: the self-hosted scrobbler's charts, history, and settings. */
+/* wave.form web player — Stats: the self-hosted scrobbler's charts, history, and settings. */
 (() => {
   'use strict';
   const { esc, api, h, icon } = R;
@@ -10,10 +10,10 @@
   const num = (n) => nf.format(n || 0);
 
   const sourceLabel = (s) => {
-    if (!s) return 'Resonance';
+    if (!s) return 'wave.form';
     const [kind, rest] = [s.split(':')[0], s.slice(s.indexOf(':') + 1)];
     switch (kind) {
-      case 'resonance': return rest === 'web' || rest === s ? 'Resonance' : 'Resonance ' + rest[0].toUpperCase() + rest.slice(1);
+      case 'resonance': return rest === 'web' || rest === s ? 'wave.form' : 'wave.form ' + rest[0].toUpperCase() + rest.slice(1); // source ids keep the old name
       case 'jellyfin': return rest;
       case 'listenbrainz': return rest && rest !== 'client' && rest !== s ? rest : 'Scrobbled by another app';
       case 'import': return { lastfm: 'Imported from Last.fm', listenbrainz: 'Imported from ListenBrainz', spotify: 'Imported from Spotify' }[rest] || 'Imported';
@@ -215,7 +215,7 @@
   R.route('/stats', async (v, p, q) => {
     const tab = q.get('tab') || 'overview';
     const range = RANGES.some(([k]) => k === q.get('range')) ? q.get('range') : '30d';
-    const head = h(`<div class="st-head"><h1>Your stats</h1><p class="muted">Resonance scrobbles every song you play — here, in its apps and in your other Jellyfin apps. Everything stays on this server.</p></div>`);
+    const head = h(`<div class="st-head"><h1>Your stats</h1><p class="muted">wave.form scrobbles every song you play — here, in its apps and in your other Jellyfin apps. Everything stays on this server.</p></div>`);
     if (tab === 'scrobbles') return scrobblesTab(v, head, range);
     if (tab === 'settings') return settingsTab(v, head, range);
 
@@ -331,12 +331,12 @@
         <label class="check"><input type="checkbox" id="st-jf"> Also record what I play in other Jellyfin apps (Jellyfin Web, Finamp, Symfonium, …)</label>
         <p class="muted small">A song counts once you've played half of it or four minutes, whichever comes first. Songs under 30 seconds don't count.</p></div>
       <div class="box"><h2>Scrobble from other players</h2>
-        <p class="muted small">Players that support ListenBrainz (Pano Scrobbler, Web Scrobbler, multi-scrobbler, Navidrome and others) can scrobble into Resonance. Choose ListenBrainz, set a custom server address, and use your token.</p>
+        <p class="muted small">Players that support ListenBrainz (Pano Scrobbler, Web Scrobbler, multi-scrobbler, Navidrome and others) can scrobble into wave.form. Choose ListenBrainz, set a custom server address, and use your token.</p>
         <div class="field"><label for="st-url">Server address</label><div class="row"><input id="st-url" class="input grow" readonly><button class="btn small" data-copy="st-url">${icon('copy', 'small')} Copy</button></div></div>
         <div class="field"><label for="st-token">Your token</label><div class="row"><input id="st-token" class="input grow" readonly type="password"><button class="btn small" id="st-show">Show</button><button class="btn small" data-copy="st-token">${icon('copy', 'small')} Copy</button><button class="btn small" id="st-renew">${icon('refresh', 'small')} New token</button></div></div>
         <p class="muted small">Keep the token private: anyone with it can add scrobbles to your history.</p></div>
       <div class="box"><h2>Import history</h2>
-        <p class="muted small">Bring your past listening over. Supported: a Last.fm CSV export, a ListenBrainz export (ZIP or JSON), your Spotify data download (ZIP, or the streaming history JSON files), and Resonance exports. Listens already here are skipped. The file is read on this server only.</p>
+        <p class="muted small">Bring your past listening over. Supported: a Last.fm CSV export, a ListenBrainz export (ZIP or JSON), your Spotify data download (ZIP, or the streaming history JSON files), and exports from wave.form (or Resonance, its old name). Listens already here are skipped. The file is read on this server only.</p>
         <div class="row"><input type="file" id="st-file" accept=".csv,.json,.jsonl,.zip"><button class="btn primary small" id="st-import">${icon('upload', 'small')} Import</button><span class="muted" id="st-import-status" role="status"></span></div></div>
       <div class="box"><h2>Your data</h2>
         <div class="row"><button class="btn small" id="st-export">${icon('download', 'small')} Export all scrobbles</button><button class="btn small danger" id="st-wipe">${icon('trash', 'small')} Delete all scrobbles</button></div></div>
